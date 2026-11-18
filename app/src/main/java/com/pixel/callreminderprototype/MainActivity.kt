@@ -8,8 +8,10 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.view.Gravity
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
@@ -17,6 +19,7 @@ class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
     private lateinit var status: TextView
+    private lateinit var languageSpinner: Spinner
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +50,20 @@ class MainActivity : Activity() {
             setPadding(0, 24, 0, 24)
         }
 
+        val languageLabel = TextView(this).apply {
+            text = "Speech language / ಮಾತಿನ ಭಾಷೆ"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 8)
+        }
+        languageSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("English", "ಕನ್ನಡ (Kannada)")
+            )
+        }
+
         val registerButton = Button(this).apply {
             text = "1. Register reminder call account"
             setOnClickListener { registerAccount() }
@@ -61,7 +78,7 @@ class MainActivity : Activity() {
         }
 
         val note = TextView(this).apply {
-            text = "Prototype only. It does not place a telephone call. Android may require you to enable the registered calling account in system settings."
+            text = "Choose English or Kannada. The selected language will be spoken after answering."
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 0)
@@ -69,6 +86,8 @@ class MainActivity : Activity() {
 
         layout.addView(heading)
         layout.addView(status)
+        layout.addView(languageLabel)
+        layout.addView(languageSpinner)
         layout.addView(registerButton)
         layout.addView(testButton)
         layout.addView(refreshButton)
@@ -98,18 +117,22 @@ class MainActivity : Activity() {
                 return
             }
             if (!registered.isEnabled) {
-                status.text = "The account is registered but not enabled by the system. Enable 'Call Reminder Test' in the phone account settings, then refresh."
+                status.text = "The account is registered but not enabled. Enable 'Call Reminder Test' in phone settings."
                 Toast.makeText(this, "Enable the registered calling account in system settings first.", Toast.LENGTH_LONG).show()
                 return
             }
 
+            val selectedLanguage = if (languageSpinner.selectedItemPosition == 1) "kn" else "en"
             val extras = Bundle().apply {
-                putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
-                    Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null))
+                putParcelable(
+                    TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
+                    Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null)
+                )
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Electricity Bill")
+                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, selectedLanguage)
             }
             telecom.addNewIncomingCall(accountHandle, extras)
-            status.text = "Incoming-call request sent to Android Telecom. Watch the phone screen."
+            status.text = "Incoming-call request sent. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
         } catch (error: Exception) {
             status.text = "Call request error: ${error.javaClass.simpleName}: ${error.message}"
         }
