@@ -121,8 +121,9 @@ class MainActivity : Activity() {
     private fun registerAccount() {
         try {
             registerReminderPhoneAccount()
-            Toast.makeText(this, "Reminder account registered.", Toast.LENGTH_LONG).show()
-            refreshStatus()
+            status.text = "Reminder account registered. Enable 'Call Reminder - Reminder Alerts' in Calling Accounts, then return here."
+            Toast.makeText(this, "Now enable the reminder account in Calling Accounts.", Toast.LENGTH_LONG).show()
+            openCallingAccountsSettings()
         } catch (error: Exception) {
             status.text = "Registration error: ${error.javaClass.simpleName}: ${error.message}"
         }
@@ -139,19 +140,8 @@ class MainActivity : Activity() {
 
     private fun sendTestCall() {
         try {
-            var registered = telecom.getPhoneAccount(accountHandle)
-
-            if (registered == null) {
-                registerReminderPhoneAccount()
-                registered = telecom.getPhoneAccount(accountHandle)
-            }
-
-            if (registered == null || !registered.isEnabled) {
-                status.text = "Enable 'Call Reminder - Reminder Alerts' in Calling Accounts, then return and tap the test button again."
-                openCallingAccountsSettings()
-                return
-            }
-
+            // Do not query protected phone-account details here. The app
+            // intentionally avoids READ_PHONE_NUMBERS and other phone-data permissions.
             val selectedLanguage = if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
             val extras = Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Electricity Bill")
@@ -184,11 +174,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val account = telecom.getPhoneAccount(accountHandle)
-        status.text = when {
-            account == null -> "Account status: Not registered"
-            account.isEnabled -> "Account status: Registered and enabled"
-            else -> "Account status: Registered, but NOT enabled"
-        }
+        // Startup stays permission-free: no protected phone-account query.
+        status.text = "Reminder calls only. Tap 'Register reminder call account' first, enable it in Calling Accounts, then return and tap the test button."
     }
 }
