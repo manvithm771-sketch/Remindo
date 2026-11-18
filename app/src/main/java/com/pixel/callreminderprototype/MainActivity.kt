@@ -1,32 +1,46 @@
 package com.pixel.callreminderprototype
 
 import android.app.Activity
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.view.Gravity
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.Spinner
-import android.widget.TextView
-import android.widget.Toast
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
-/**
- * APP PURPOSE — LOCAL REMINDER CALLS AND USER-REQUESTED WEATHER BRIEFINGS.
- * Weather data is fetched from Open-Meteo over the internet for a city
- * manually entered by the user. No GPS/location permission is used.
- */
 class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
-    private lateinit var status: TextView
-    private lateinit var languageSpinner: Spinner
-    private lateinit var cityInput: EditText
+    private lateinit var root: LinearLayout
+    private var editorItem: ReminderItem? = null
+    private var editorDate = Calendar.getInstance()
+    private var editorTime = Calendar.getInstance()
+    private var titleInput: EditText? = null
+    private var dateButton: Button? = null
+    private var timeButton: Button? = null
+    private var repeatSpinner: Spinner? = null
+    private var editorLanguage = "kn"
+
+    private val ink = Color.rgb(24, 37, 59)
+    private val muted = Color.rgb(105, 119, 139)
+    private val teal = Color.rgb(0, 137, 123)
+    private val canvas = Color.rgb(246, 248, 251)
+    private val line = Color.rgb(226, 232, 240)
+    private val white = Color.WHITE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,183 +49,502 @@ class MainActivity : Activity() {
             ComponentName(this, ReminderConnectionService::class.java),
             "call_reminder_managed_account"
         )
-        buildScreen()
-        refreshStatus()
+        window.statusBarColor = canvas
+        window.navigationBarColor = white
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(canvas)
+        }
+        setContentView(root)
+        showHome()
     }
 
-    private fun buildScreen() {
-        val layout = LinearLayout(this).apply {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun text(value: String, size: Float = 15f, color: Int = ink, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            includeFontPadding = true
+        }
+
+    private fun rounded(color: Int, radius: Int = 18, stroke: Int = 0): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != 0) setStroke(dp(1), stroke)
+        }
+
+    private fun button(label: String, primary: Boolean = false, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(if (primary) white else ink)
+            background = rounded(if (primary) teal else white, 14, if (primary) teal else line)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            minHeight = dp(48)
+            setOnClickListener { action() }
+        }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        background = rounded(white, 18, line)
+        elevation = dp(1).toFloat()
+    }
+
+    private fun addGap(parent: LinearLayout, height: Int = 12) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun addLabel(parent: LinearLayout, value: String, top: Int = 12) {
+        val label = text(value, 13f, muted, true)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.topMargin = dp(top)
+        lp.bottomMargin = dp(6)
+        parent.addView(label, lp)
+    }
+
+    private fun page(title: String, subtitle: String? = null, showBottom: Boolean = true): LinearLayout {
+        root.removeAllViews()
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 28, 28, 28)
+            setPadding(dp(22), dp(18), dp(22), dp(12))
+            setBackgroundColor(white)
         }
+        val brand = text("PIXEL  •  CALL REMINDER", 11f, teal, true)
+        header.addView(brand)
+        val heading = text(title, 25f, ink, true)
+        val headingLp = LinearLayout.LayoutParams(-1, -2)
+        headingLp.topMargin = dp(6)
+        header.addView(heading, headingLp)
+        if (subtitle != null) {
+            val sub = text(subtitle, 13f, muted)
+            val subLp = LinearLayout.LayoutParams(-1, -2)
+            subLp.topMargin = dp(4)
+            header.addView(sub, subLp)
+        }
+        root.addView(header)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(22))
+        }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (showBottom) addBottomNavigation()
+        return content
+    }
 
-        val heading = TextView(this).apply {
-            text = "Call Reminder"
-            textSize = 26f
+    private fun addBottomNavigation() {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setBackgroundColor(white)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        status = TextView(this).apply {
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
+        fun navButton(label: String, action: () -> Unit) {
+            val b = TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(teal)
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                setOnClickListener { action() }
+            }
+            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        navButton("⌂  Home") { showHome() }
+        navButton("▤  Reminders") { showReminders() }
+        navButton("⚙  Settings") { showSettings() }
+        root.addView(nav)
+    }
 
-        val languageLabel = TextView(this).apply {
-            text = "Speech language / ಮಾತಿನ ಭಾಷೆ"
-            textSize = 18f
-            gravity = Gravity.CENTER
+    private fun showHome() {
+        val content = page("Your day, organised", "Never miss an important moment.")
+        val next = ReminderStore.all(this).filter { it.enabled }.minByOrNull { it.timeMillis }
+        val hero = card()
+        hero.addView(text("NEXT REMINDER", 11f, teal, true))
+        addGap(hero, 8)
+        hero.addView(text(next?.title ?: "Nothing scheduled yet", 21f, ink, true))
+        addGap(hero, 4)
+        hero.addView(text(
+            next?.let { SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(it.timeMillis)) }
+                ?: "Create your first reminder call.",
+            13f, muted
+        ))
+        addGap(hero, 14)
+        hero.addView(button("＋  Add reminder", true) { openEditor(null) })
+        content.addView(hero)
+        addGap(content, 16)
+        content.addView(text("Upcoming reminders", 18f, ink, true))
+        addGap(content, 8)
+        val upcoming = ReminderStore.all(this).filter { it.enabled }
+            .sortedBy { it.timeMillis }.take(4)
+        if (upcoming.isEmpty()) {
+            val empty = card()
+            empty.addView(text("Your upcoming reminders will appear here.", 14f, muted))
+            content.addView(empty)
+        } else {
+            upcoming.forEach { item ->
+                val row = card()
+                row.orientation = LinearLayout.HORIZONTAL
+                row.gravity = Gravity.CENTER_VERTICAL
+                val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                info.addView(text(item.title, 15f, ink, true))
+                info.addView(text(SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(item.timeMillis)), 12f, muted))
+                row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(text(if (item.repeat == "None") "Once" else item.repeat, 11f, teal, true))
+                content.addView(row)
+                addGap(content, 8)
+            }
         }
-        languageSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                listOf("ಕನ್ನಡ (Kannada)", "English")
-            )
-            setSelection(0)
-        }
+        addGap(content, 12)
+        content.addView(button("View all reminders", false) { showReminders() })
+        addGap(content, 12)
+        val weather = card()
+        weather.addView(text("DAILY WEATHER CALL", 11f, teal, true))
+        addGap(weather, 6)
+        val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
+        val city = prefs.getString(WeatherAlarmReceiver.KEY_CITY, null)
+        val enabled = prefs.getBoolean(WeatherAlarmReceiver.KEY_ENABLED, false)
+        weather.addView(text(if (enabled && !city.isNullOrBlank()) "Weather call for $city" else "Weather call not set up", 16f, ink, true))
+        weather.addView(text(if (enabled) "Spoken during the 8:00 AM call" else "Choose a city in settings to enable it", 12f, muted))
+        val weatherLp = LinearLayout.LayoutParams(-1, -2)
+        weatherLp.topMargin = dp(14)
+        weather.addView(button("Weather call settings", false) { showWeatherSettings() })
+        content.addView(weather, weatherLp)
+    }
 
-        val registerButton = Button(this).apply {
-            text = "1. Register reminder call account"
-            setOnClickListener { registerAccount() }
+    private fun showReminders() {
+        val content = page("Reminders", "Manage every reminder in one place.")
+        content.addView(button("＋  Create reminder", true) { openEditor(null) })
+        addGap(content, 14)
+        val items = ReminderStore.all(this).sortedBy { it.timeMillis }
+        if (items.isEmpty()) {
+            val empty = card()
+            empty.addView(text("No reminders yet", 18f, ink, true))
+            addGap(empty, 6)
+            empty.addView(text("Add a reminder and choose when your call should arrive.", 13f, muted))
+            content.addView(empty)
+            return
         }
-        val testButton = Button(this).apply {
-            text = "2. Send test reminder call"
-            setOnClickListener { sendTestCall() }
+        items.forEach { item ->
+            val c = card()
+            val top = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            info.addView(text(item.title, 16f, ink, true))
+            info.addView(text(SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(item.timeMillis)), 12f, muted))
+            info.addView(text(" ${item.repeat}  •  ${if (item.language == "kn") "Kannada" else "English"}", 11f, teal))
+            top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            val toggle = Switch(this).apply {
+                isChecked = item.enabled
+                setOnCheckedChangeListener { _, checked -> ReminderStore.setEnabled(this@MainActivity, item.id, checked); showReminders() }
+            }
+            top.addView(toggle)
+            c.addView(top)
+            addGap(c, 12)
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            actions.addView(button("Edit", false) { openEditor(item) }, LinearLayout.LayoutParams(0, -2, 1f))
+            val del = button("Delete", false) {
+                ReminderStore.delete(this@MainActivity, item.id)
+                showReminders()
+            }
+            val delLp = LinearLayout.LayoutParams(0, -2, 1f)
+            delLp.leftMargin = dp(8)
+            actions.addView(del, delLp)
+            c.addView(actions)
+            content.addView(c)
+            addGap(content, 10)
         }
-        val refreshButton = Button(this).apply {
-            text = "Refresh account instructions"
-            setOnClickListener { refreshStatus() }
-        }
+    }
 
-        val weatherHeading = TextView(this).apply {
-            text = "DAILY WEATHER CALL"
-            textSize = 19f
-            gravity = Gravity.CENTER
-            setPadding(0, 22, 0, 8)
-        }
-        cityInput = EditText(this).apply {
-            hint = "Enter city (example: Bengaluru)"
-            textSize = 16f
+    private fun openEditor(item: ReminderItem?) {
+        editorItem = item
+        editorDate = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
+        editorTime = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
+        editorLanguage = item?.language ?: currentLanguage()
+        val content = page(if (item == null) "New reminder" else "Edit reminder", "Choose when to receive your spoken reminder.", false)
+        val form = card()
+        addLabel(form, "REMINDER TITLE", 0)
+        titleInput = EditText(this).apply {
             setSingleLine(true)
-            setText(getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
-                .getString(WeatherAlarmReceiver.KEY_CITY, ""))
+            hint = "e.g. Call Mum"
+            textSize = 15f
+            setText(item?.title ?: "")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(canvas, 12, line)
         }
-        val saveWeatherButton = Button(this).apply {
-            text = "Save city and schedule 8:00 AM weather call"
-            setOnClickListener { saveWeatherSchedule() }
+        form.addView(titleInput, LinearLayout.LayoutParams(-1, dp(52)))
+        addLabel(form, "DATE")
+        dateButton = button(dateLabel(), false) { pickDate() }
+        form.addView(dateButton)
+        addLabel(form, "TIME")
+        timeButton = button(timeLabel(), false) { pickTime() }
+        form.addView(timeButton)
+        addLabel(form, "REPEAT")
+        repeatSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("None", "Daily", "Weekly"))
+            setSelection(listOf("None", "Daily", "Weekly").indexOf(item?.repeat ?: "None").coerceAtLeast(0))
         }
-        val testWeatherButton = Button(this).apply {
-            text = "Test weather call now"
-            setOnClickListener { testWeatherCall() }
-        }
+        form.addView(repeatSpinner)
+        addLabel(form, "SPOKEN LANGUAGE")
+        val lang = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        lang.addView(button("ಕನ್ನಡ", editorLanguage == "kn") { editorLanguage = "kn"; openEditor(editorItem) }, LinearLayout.LayoutParams(0, -2, 1f))
+        val englishLp = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) }
+        lang.addView(button("English", editorLanguage == "en") { editorLanguage = "en"; openEditor(editorItem) }, englishLp)
+        form.addView(lang)
+        content.addView(form)
+        addGap(content, 16)
+        content.addView(button("Save reminder", true) { saveEditor() })
+        addGap(content, 8)
+        content.addView(button("Cancel", false) { showReminders() })
+    }
 
-        val note = TextView(this).apply {
-            text = "Weather is spoken only during the incoming call. Choose a city manually; GPS is not used. Internet is required."
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 0)
-        }
+    private fun dateLabel(): String = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(editorDate.time)
+    private fun timeLabel(): String = SimpleDateFormat("h:mm a", Locale.getDefault()).format(editorTime.time)
 
-        layout.addView(heading)
-        layout.addView(status)
-        layout.addView(languageLabel)
-        layout.addView(languageSpinner)
-        layout.addView(registerButton)
-        layout.addView(testButton)
-        layout.addView(refreshButton)
-        layout.addView(weatherHeading)
-        layout.addView(cityInput)
-        layout.addView(saveWeatherButton)
-        layout.addView(testWeatherButton)
-        layout.addView(note)
-        setContentView(layout)
+    private fun pickDate() {
+        DatePickerDialog(this, { _, year, month, day ->
+            editorDate.set(year, month, day)
+            dateButton?.text = dateLabel()
+        }, editorDate.get(Calendar.YEAR), editorDate.get(Calendar.MONTH), editorDate.get(Calendar.DAY_OF_MONTH)).show()
+    }
+
+    private fun pickTime() {
+        TimePickerDialog(this, { _, hour, minute ->
+            editorTime.set(Calendar.HOUR_OF_DAY, hour)
+            editorTime.set(Calendar.MINUTE, minute)
+            editorTime.set(Calendar.SECOND, 0)
+            timeButton?.text = timeLabel()
+        }, editorTime.get(Calendar.HOUR_OF_DAY), editorTime.get(Calendar.MINUTE), false).show()
+    }
+
+    private fun saveEditor() {
+        val title = titleInput?.text?.toString()?.trim().orEmpty()
+        if (title.isBlank()) {
+            Toast.makeText(this, "Enter a reminder title.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val time = Calendar.getInstance().apply {
+            set(Calendar.YEAR, editorDate.get(Calendar.YEAR))
+            set(Calendar.MONTH, editorDate.get(Calendar.MONTH))
+            set(Calendar.DAY_OF_MONTH, editorDate.get(Calendar.DAY_OF_MONTH))
+            set(Calendar.HOUR_OF_DAY, editorTime.get(Calendar.HOUR_OF_DAY))
+            set(Calendar.MINUTE, editorTime.get(Calendar.MINUTE))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val repeat = repeatSpinner?.selectedItem?.toString() ?: "None"
+        val id = editorItem?.id ?: UUID.randomUUID().toString()
+        ReminderStore.save(this, ReminderItem(id, title, time.timeInMillis, editorLanguage, repeat, true))
+        Toast.makeText(this, "Reminder saved.", Toast.LENGTH_SHORT).show()
+        showReminders()
+    }
+
+    private fun currentLanguage(): String =
+        getSharedPreferences("call_reminder_settings", MODE_PRIVATE).getString("language", "kn") ?: "kn"
+
+    private fun setLanguage(language: String) {
+        getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit().putString("language", language).apply()
+        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
+            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, language).apply()
+    }
+
+    private fun showSettings() {
+        val content = page("Settings", "Manage your Call Reminder preferences.")
+        val options = listOf(
+            "Weather-call settings" to "City and daily 8:00 AM spoken report",
+            "Language" to "Kannada or English",
+            "Calling account setup" to "Enable reminder calls on this device",
+            "Privacy & permissions" to "What this app can and cannot access",
+            "About Call Reminder" to "App information and help"
+        )
+        options.forEachIndexed { index, pair ->
+            val c = card()
+            c.addView(text(pair.first, 16f, ink, true))
+            c.addView(text(pair.second, 12f, muted))
+            c.setOnClickListener {
+                when (index) {
+                    0 -> showWeatherSettings()
+                    1 -> showLanguageSettings()
+                    2 -> showCallingSetup()
+                    3 -> showPrivacy()
+                    else -> showAbout()
+                }
+            }
+            content.addView(c)
+            addGap(content, 10)
+        }
+    }
+
+    private fun showWeatherSettings() {
+        val content = page("Weather-call settings", "Your weather report is spoken only during the incoming call.")
+        val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
+        val city = EditText(this).apply {
+            hint = "Enter city (e.g. Bengaluru)"
+            setSingleLine(true)
+            setText(prefs.getString(WeatherAlarmReceiver.KEY_CITY, ""))
+            textSize = 15f
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 12, line)
+        }
+        val c = card()
+        addLabel(c, "CITY", 0)
+        c.addView(city, LinearLayout.LayoutParams(-1, dp(52)))
+        addLabel(c, "DAILY CALL TIME")
+        c.addView(text("8:00 AM every day", 16f, ink, true))
+        addLabel(c, "LANGUAGE")
+        val language = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("ಕನ್ನಡ (Kannada)", "English"))
+            setSelection(if (currentLanguage() == "kn") 0 else 1)
+        }
+        c.addView(language)
+        addGap(c, 12)
+        val enabledSwitch = Switch(this).apply {
+            text = "Enable daily weather call"
+            textSize = 14f
+            isChecked = prefs.getBoolean(WeatherAlarmReceiver.KEY_ENABLED, false)
+        }
+        c.addView(enabledSwitch)
+        content.addView(c)
+        addGap(content, 14)
+        content.addView(button("Save weather-call settings", true) {
+            val name = city.text.toString().trim()
+            if (enabledSwitch.isChecked && name.isBlank()) {
+                Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
+                return@button
+            }
+            val languageCode = if (language.selectedItemPosition == 0) "kn" else "en"
+            setLanguage(languageCode)
+            prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, name)
+                .putString(WeatherAlarmReceiver.KEY_LANGUAGE, languageCode)
+                .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, enabledSwitch.isChecked).apply()
+            if (enabledSwitch.isChecked) WeatherAlarmReceiver.scheduleNext(this)
+            Toast.makeText(this, if (enabledSwitch.isChecked) "Daily weather call scheduled." else "Weather call disabled.", Toast.LENGTH_LONG).show()
+            showSettings()
+        })
+        addGap(content, 8)
+        content.addView(button("Test weather call now", false) {
+            val name = city.text.toString().trim()
+            if (name.isBlank()) {
+                Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
+            } else {
+                val languageCode = if (language.selectedItemPosition == 0) "kn" else "en"
+                prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, name).putString(WeatherAlarmReceiver.KEY_LANGUAGE, languageCode).apply()
+                WeatherAlarmReceiver.fetchAndCall(this, name, languageCode)
+                Toast.makeText(this, "Fetching weather. The call will arrive when ready.", Toast.LENGTH_LONG).show()
+            }
+        })
+        addGap(content, 8)
+        content.addView(text("Weather information is never displayed in the app. The app fetches it online and speaks it during the call.", 12f, muted))
+    }
+
+    private fun showLanguageSettings() {
+        val content = page("Language settings", "Choose the language used for spoken reminders and weather calls.")
+        val selected = currentLanguage()
+        listOf("kn" to "ಕನ್ನಡ  •  Kannada", "en" to "English").forEach { (code, label) ->
+            val c = card()
+            c.orientation = LinearLayout.HORIZONTAL
+            c.gravity = Gravity.CENTER_VERTICAL
+            c.addView(text(label, 16f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(text(if (selected == code) "✓ Selected" else "Select", 13f, teal, true))
+            c.setOnClickListener {
+                setLanguage(code)
+                showLanguageSettings()
+            }
+            content.addView(c)
+            addGap(content, 10)
+        }
+    }
+
+    private fun showCallingSetup() {
+        val content = page("Enable Call Reminder", "Android controls the incoming-call interface. You must enable this account manually.")
+        val steps = listOf(
+            "1. Register the reminder account",
+            "2. Open Android Calling Accounts",
+            "3. Find “Call Reminder – Reminder Alerts”",
+            "4. Turn the account on"
+        )
+        val c = card()
+        steps.forEachIndexed { index, step ->
+            c.addView(text(step, 15f, ink, true))
+            c.addView(text(listOf("Register this app's local call provider.", "Your phone opens its system call-account settings.", "The account is listed by Android.", "Return to the app after enabling it.")[index], 12f, muted))
+            if (index != steps.lastIndex) addGap(c, 14)
+        }
+        content.addView(c)
+        addGap(content, 14)
+        content.addView(button("Register account and open settings", true) { registerAccount() })
+        addGap(content, 8)
+        content.addView(button("Open Calling Accounts", false) { openCallingAccountsSettings() })
+    }
+
+    private fun showPrivacy() {
+        val content = page("Privacy & permissions", "Call Reminder is designed to use only what its features need.")
+        val c = card()
+        listOf(
+            "No access to Contacts",
+            "No access to SMS",
+            "No access to Camera",
+            "No access to Microphone",
+            "No access to Location / GPS",
+            "Weather uses your manually entered city",
+            "Reminder data is stored locally on this device"
+        ).forEach {
+            c.addView(text("✓  $it", 14f, ink))
+            addGap(c, 12)
+        }
+        c.addView(text("The app uses internet access to retrieve weather information. It does not place real telephone calls; it requests a local reminder-call interface from Android.", 12f, muted))
+        content.addView(c)
+    }
+
+    private fun showAbout() {
+        val content = page("Settings & About", "Call Reminder by Pixel")
+        val c = card()
+        c.addView(text("Call Reminder", 21f, ink, true))
+        c.addView(text("Version 0.1", 12f, muted))
+        addGap(c, 12)
+        c.addView(text("Call Reminder helps you stay organised with scheduled reminder calls and spoken alerts after you answer.", 14f, ink))
+        content.addView(c)
+        addGap(content, 12)
+        content.addView(button("Privacy & permissions", false) { showPrivacy() })
+        addGap(content, 8)
+        content.addView(button("Calling account setup", false) { showCallingSetup() })
     }
 
     private fun registerAccount() {
         try {
-            registerReminderPhoneAccount()
-            status.text = "Reminder account registered. Enable 'Call Reminder - Reminder Alerts' in Calling Accounts, then return here."
-            Toast.makeText(this, "Enable the reminder account in Calling Accounts.", Toast.LENGTH_LONG).show()
+            val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build()
+            telecom.registerPhoneAccount(account)
+            Toast.makeText(this, "Account registered. Enable it in Calling Accounts.", Toast.LENGTH_LONG).show()
             openCallingAccountsSettings()
         } catch (error: Exception) {
-            status.text = "Registration error: ${error.javaClass.simpleName}: ${error.message}"
-        }
-    }
-
-    private fun registerReminderPhoneAccount() {
-        val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
-            .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
-            .build()
-        telecom.registerPhoneAccount(account)
-    }
-
-    private fun selectedLanguage(): String =
-        if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
-
-    private fun sendTestCall() {
-        requestReminderCall("Electricity Bill", selectedLanguage(), null)
-    }
-
-    private fun testWeatherCall() {
-        val city = cityInput.text.toString().trim()
-        if (city.isBlank()) {
-            Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
-            .putString(WeatherAlarmReceiver.KEY_CITY, city)
-            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, selectedLanguage())
-            .apply()
-        WeatherAlarmReceiver.fetchAndCall(this, city, selectedLanguage())
-        status.text = "Getting the latest weather for $city. The call will arrive when the report is ready."
-    }
-
-    private fun saveWeatherSchedule() {
-        val city = cityInput.text.toString().trim()
-        if (city.isBlank()) {
-            Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
-            .putString(WeatherAlarmReceiver.KEY_CITY, city)
-            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, selectedLanguage())
-            .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, true)
-            .apply()
-        WeatherAlarmReceiver.scheduleNext(this)
-        status.text = "Weather call scheduled for 8:00 AM every day for $city."
-        Toast.makeText(this, "Daily 8:00 AM weather call scheduled.", Toast.LENGTH_LONG).show()
-    }
-
-    internal fun requestReminderCall(title: String, language: String, spokenMessage: String?) {
-        try {
-            val extras = Bundle().apply {
-                putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
-                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
-                if (!spokenMessage.isNullOrBlank()) {
-                    putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spokenMessage)
-                }
-            }
-            telecom.addNewIncomingCall(accountHandle, extras)
-        } catch (error: Exception) {
-            status.text = "Reminder request error: ${error.javaClass.simpleName}: ${error.message}"
+            Toast.makeText(this, "Registration error: ${error.message}", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun openCallingAccountsSettings() {
         try {
             startActivity(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS))
-        } catch (error: Exception) {
-            status.text = "Could not open Calling Accounts settings. Open Phone settings and find Calling Accounts. Details: ${error.message}"
+        } catch (_: Exception) {
+            Toast.makeText(this, "Open Phone settings and find Calling Accounts.", Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (::telecom.isInitialized && ::accountHandle.isInitialized) refreshStatus()
-    }
-
-    private fun refreshStatus() {
-        status.text = "Register the reminder-call account and enable it in Calling Accounts. Select a city below to schedule its 8:00 AM weather briefing."
+        if (::telecom.isInitialized) ReminderStore.scheduleAll(this)
     }
 }
