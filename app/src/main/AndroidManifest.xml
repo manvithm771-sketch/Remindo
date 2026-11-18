@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        PRIVACY / SCOPE:
+        This app only creates reminder-call UI through Android Telecom.
+        It does not place real telephone calls.
+        No uses-permission entries are declared intentionally.
+        Do not add permissions unless a required feature genuinely needs them.
+    -->
+
     <application
         android:allowBackup="false"
-        android:label="Call Reminder Prototype"
+        android:label="@string/app_name"
+        android:description="@string/app_description"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
@@ -14,6 +24,12 @@
             </intent-filter>
         </activity>
 
+        <!--
+            Android Telecom connection provider used only for reminder-call
+            presentation and speech after the user answers.
+            BIND_TELECOM_CONNECTION_SERVICE is a service binding protection,
+            not a runtime permission requested from the user.
+        -->
         <service
             android:name=".ReminderConnectionService"
             android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
