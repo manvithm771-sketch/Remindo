@@ -17,12 +17,18 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * PURPOSE: This app creates reminder-call UI through Android Telecom only.
- * It does not place real telephone calls, dial phone numbers, or access
- * contacts, call logs, SMS, location, camera, microphone, or the internet.
+ * APP PURPOSE — REMINDER CALLS ONLY.
  *
- * Keep this prototype permission-free unless a future, explicitly requested
- * feature has a documented need for a specific Android permission.
+ * This app asks Android Telecom to display a local reminder-call interface
+ * and speaks the reminder after the user answers.
+ *
+ * It DOES NOT place real SIM/mobile-network telephone calls, dial phone
+ * numbers, or access contacts, call logs, SMS, location, camera, microphone,
+ * photos, or files. It does not send personal data to a server.
+ *
+ * The manifest intentionally contains no <uses-permission> declarations.
+ * Do not add permissions unless a future, explicitly requested feature
+ * genuinely requires one and its purpose is documented.
  */
 class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
@@ -88,11 +94,18 @@ class MainActivity : Activity() {
             setOnClickListener { refreshStatus() }
         }
 
-        val note = TextView(this).apply {
+        val languageNote = TextView(this).apply {
             text = "Kannada is selected by default. Choose English if you prefer."
             textSize = 14f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 0)
+            setPadding(0, 20, 0, 8)
+        }
+
+        val purposeNote = TextView(this).apply {
+            text = "REMINDER CALLS ONLY\nThis app displays a reminder-call interface through Android Telecom. It does not place real phone calls or access contacts, SMS, location, camera, microphone, or files."
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 0)
         }
 
         layout.addView(heading)
@@ -102,7 +115,8 @@ class MainActivity : Activity() {
         layout.addView(registerButton)
         layout.addView(testButton)
         layout.addView(refreshButton)
-        layout.addView(note)
+        layout.addView(languageNote)
+        layout.addView(purposeNote)
         setContentView(layout)
     }
 
