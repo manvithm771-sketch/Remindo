@@ -1,6 +1,5 @@
 package com.pixel.callreminderprototype
 
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -8,7 +7,6 @@ import android.telecom.Connection
 import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
 import android.telecom.DisconnectCause
-import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
@@ -16,6 +14,10 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
+/**
+ * Handles only a locally generated reminder-call connection.
+ * It does not dial a telephone number or connect to a mobile network.
+ */
 class ReminderConnectionService : ConnectionService() {
     companion object {
         const val EXTRA_REMINDER_TITLE = "extra_reminder_title"
@@ -29,7 +31,7 @@ class ReminderConnectionService : ConnectionService() {
     ): Connection {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
         val language = request.extras?.getString(EXTRA_SPEECH_LANGUAGE) ?: "en"
-        Log.i(TAG, "Incoming reminder: $title; speech language=$language")
+        Log.i(TAG, "Local reminder alert created; title=$title; speech language=$language")
 
         return object : Connection() {
             private val mainHandler = Handler(Looper.getMainLooper())
@@ -39,14 +41,12 @@ class ReminderConnectionService : ConnectionService() {
             private var connectionEnded = false
 
             init {
-                setAddress(
-                    Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null),
-                    TelecomManager.PRESENTATION_ALLOWED
-                )
+                // Deliberately do not set a telephone-number address.
+                // The system call UI receives only the reminder display name.
                 setCallerDisplayName(title, TelecomManager.PRESENTATION_ALLOWED)
                 setRinging()
 
-                // Initialize the selected language voice before the user answers.
+                // Use only an installed offline voice; no network voice is selected.
                 textToSpeech = TextToSpeech(this@ReminderConnectionService) { result ->
                     if (connectionEnded) return@TextToSpeech
 
@@ -56,32 +56,31 @@ class ReminderConnectionService : ConnectionService() {
                         if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
                             languageResult == TextToSpeech.LANG_NOT_SUPPORTED
                         ) {
-                            Log.e(TAG, "Selected TTS language is unavailable: $locale")
+                            Log.e(TAG, "Selected offline TTS language is unavailable: $locale")
                             return@TextToSpeech
                         }
 
-                        // Use a natural speaking pace and normal pitch.
                         textToSpeech?.setSpeechRate(0.95f)
                         textToSpeech?.setPitch(1.0f)
 
-                        // Consider both offline and online voices. Some engines provide
-                        // higher-quality network voices, which the old offline-only filter missed.
-                        val matchingVoice = textToSpeech?.voices
-                            ?.filter { it.locale.language == locale.language }
+                        val offlineVoice = textToSpeech?.voices
+                            ?.filter {
+                                it.locale.language == locale.language &&
+                                    !it.isNetworkConnectionRequired
+                            }
                             ?.maxWithOrNull(
                                 compareBy<android.speech.tts.Voice> { it.quality }
                                     .thenBy { it.locale.country == locale.country }
-                                    .thenBy { it.isNetworkConnectionRequired }
                             )
-                        if (matchingVoice != null) {
-                            textToSpeech?.voice = matchingVoice
+
+                        if (offlineVoice != null) {
+                            textToSpeech?.voice = offlineVoice
                             Log.i(
                                 TAG,
-                                "Selected TTS voice: ${matchingVoice.name}; quality=${matchingVoice.quality}; " +
-                                    "networkRequired=${matchingVoice.isNetworkConnectionRequired}"
+                                "Selected offline TTS voice: ${offlineVoice.name}; quality=${offlineVoice.quality}"
                             )
                         } else {
-                            Log.w(TAG, "No matching voice listed; using engine default for $locale")
+                            Log.w(TAG, "No matching offline voice listed for $locale; using engine default")
                         }
 
                         ttsReady = true
@@ -93,7 +92,7 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             override fun onAnswer() {
-                Log.i(TAG, "Answered; announcement scheduled after 1 second")
+                Log.i(TAG, "Reminder answered; announcement scheduled after 1 second")
                 setActive()
                 mainHandler.postDelayed({
                     oneSecondAfterAnswer = true
@@ -126,7 +125,7 @@ class ReminderConnectionService : ConnectionService() {
                     null,
                     "call-reminder-announcement"
                 )
-                Log.i(TAG, "Started $language announcement; result=$result")
+                Log.i(TAG, "Started local $language announcement; result=$result")
             }
 
             private fun releaseSpeech() {
@@ -162,7 +161,7 @@ class ReminderConnectionService : ConnectionService() {
         connectionManagerPhoneAccount: PhoneAccountHandle,
         request: ConnectionRequest
     ) {
-        Log.e(TAG, "Android Telecom rejected incoming-call request")
+        Log.e(TAG, "Android Telecom rejected local reminder-call request")
         super.onCreateIncomingConnectionFailed(connectionManagerPhoneAccount, request)
     }
 }
