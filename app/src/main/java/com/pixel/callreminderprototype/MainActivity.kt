@@ -10,30 +10,23 @@ import android.telecom.TelecomManager
 import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
 /**
- * APP PURPOSE — REMINDER CALLS ONLY.
- *
- * This app asks Android Telecom to display a local reminder-call interface
- * and speaks the reminder after the user answers.
- *
- * It DOES NOT place real SIM/mobile-network telephone calls, dial phone
- * numbers, or access contacts, call logs, SMS, location, camera, microphone,
- * photos, or files. It does not send personal data to a server.
- *
- * The manifest intentionally contains no <uses-permission> declarations.
- * Do not add permissions unless a future, explicitly requested feature
- * genuinely requires one and its purpose is documented.
+ * APP PURPOSE — LOCAL REMINDER CALLS AND USER-REQUESTED WEATHER BRIEFINGS.
+ * Weather data is fetched from Open-Meteo over the internet for a city
+ * manually entered by the user. No GPS/location permission is used.
  */
 class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
     private lateinit var status: TextView
     private lateinit var languageSpinner: Spinner
+    private lateinit var cityInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,25 +43,24 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 36, 28, 36)
+            setPadding(28, 28, 28, 28)
         }
 
         val heading = TextView(this).apply {
-            text = "Native Reminder Call Test"
-            textSize = 24f
+            text = "Call Reminder"
+            textSize = 26f
             gravity = Gravity.CENTER
         }
         status = TextView(this).apply {
-            textSize = 16f
+            textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 16, 0, 16)
         }
 
         val languageLabel = TextView(this).apply {
             text = "Speech language / ಮಾತಿನ ಭಾಷೆ"
             textSize = 18f
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 8)
         }
         languageSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
@@ -84,26 +76,41 @@ class MainActivity : Activity() {
             setOnClickListener { registerAccount() }
         }
         val testButton = Button(this).apply {
-            text = "2. Send test incoming call"
+            text = "2. Send test reminder call"
             setOnClickListener { sendTestCall() }
         }
         val refreshButton = Button(this).apply {
-            text = "Refresh account status"
+            text = "Refresh account instructions"
             setOnClickListener { refreshStatus() }
         }
 
-        val languageNote = TextView(this).apply {
-            text = "Kannada is selected by default. Choose English if you prefer."
-            textSize = 14f
+        val weatherHeading = TextView(this).apply {
+            text = "DAILY WEATHER CALL"
+            textSize = 19f
             gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 8)
+            setPadding(0, 22, 0, 8)
+        }
+        cityInput = EditText(this).apply {
+            hint = "Enter city (example: Bengaluru)"
+            textSize = 16f
+            setSingleLine(true)
+            setText(getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
+                .getString(WeatherAlarmReceiver.KEY_CITY, ""))
+        }
+        val saveWeatherButton = Button(this).apply {
+            text = "Save city and schedule 8:00 AM weather call"
+            setOnClickListener { saveWeatherSchedule() }
+        }
+        val testWeatherButton = Button(this).apply {
+            text = "Test weather call now"
+            setOnClickListener { testWeatherCall() }
         }
 
-        val purposeNote = TextView(this).apply {
-            text = "REMINDER CALLS ONLY\nThis app displays a reminder-call interface through Android Telecom. It does not place real phone calls or access contacts, SMS, location, camera, microphone, or files."
+        val note = TextView(this).apply {
+            text = "Weather is spoken only during the incoming call. Choose a city manually; GPS is not used. Internet is required."
             textSize = 13f
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 0)
+            setPadding(0, 8, 0, 0)
         }
 
         layout.addView(heading)
@@ -113,8 +120,11 @@ class MainActivity : Activity() {
         layout.addView(registerButton)
         layout.addView(testButton)
         layout.addView(refreshButton)
-        layout.addView(languageNote)
-        layout.addView(purposeNote)
+        layout.addView(weatherHeading)
+        layout.addView(cityInput)
+        layout.addView(saveWeatherButton)
+        layout.addView(testWeatherButton)
+        layout.addView(note)
         setContentView(layout)
     }
 
@@ -122,7 +132,7 @@ class MainActivity : Activity() {
         try {
             registerReminderPhoneAccount()
             status.text = "Reminder account registered. Enable 'Call Reminder - Reminder Alerts' in Calling Accounts, then return here."
-            Toast.makeText(this, "Now enable the reminder account in Calling Accounts.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Enable the reminder account in Calling Accounts.", Toast.LENGTH_LONG).show()
             openCallingAccountsSettings()
         } catch (error: Exception) {
             status.text = "Registration error: ${error.javaClass.simpleName}: ${error.message}"
@@ -130,28 +140,59 @@ class MainActivity : Activity() {
     }
 
     private fun registerReminderPhoneAccount() {
-        // Register only the managed Telecom provider required for reminder UI.
-        // No phone-number address is registered.
         val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
             .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
             .build()
         telecom.registerPhoneAccount(account)
     }
 
-    private fun sendTestCall() {
-        try {
-            // Do not query protected phone-account details here. The app
-            // intentionally avoids READ_PHONE_NUMBERS and other phone-data permissions.
-            val selectedLanguage = if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
-            val extras = Bundle().apply {
-                putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Electricity Bill")
-                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, selectedLanguage)
-            }
+    private fun selectedLanguage(): String =
+        if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
 
-            // Creates a local reminder-call UI through Android Telecom.
-            // No phone number is supplied and no real telephone call is placed.
+    private fun sendTestCall() {
+        requestReminderCall("Electricity Bill", selectedLanguage(), null)
+    }
+
+    private fun testWeatherCall() {
+        val city = cityInput.text.toString().trim()
+        if (city.isBlank()) {
+            Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
+            .putString(WeatherAlarmReceiver.KEY_CITY, city)
+            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, selectedLanguage())
+            .apply()
+        WeatherAlarmReceiver.fetchAndCall(this, city, selectedLanguage())
+        status.text = "Getting the latest weather for $city. The call will arrive when the report is ready."
+    }
+
+    private fun saveWeatherSchedule() {
+        val city = cityInput.text.toString().trim()
+        if (city.isBlank()) {
+            Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
+            .putString(WeatherAlarmReceiver.KEY_CITY, city)
+            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, selectedLanguage())
+            .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, true)
+            .apply()
+        WeatherAlarmReceiver.scheduleNext(this)
+        status.text = "Weather call scheduled for 8:00 AM every day for $city."
+        Toast.makeText(this, "Daily 8:00 AM weather call scheduled.", Toast.LENGTH_LONG).show()
+    }
+
+    internal fun requestReminderCall(title: String, language: String, spokenMessage: String?) {
+        try {
+            val extras = Bundle().apply {
+                putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
+                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
+                if (!spokenMessage.isNullOrBlank()) {
+                    putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spokenMessage)
+                }
+            }
             telecom.addNewIncomingCall(accountHandle, extras)
-            status.text = "Reminder alert requested. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
         } catch (error: Exception) {
             status.text = "Reminder request error: ${error.javaClass.simpleName}: ${error.message}"
         }
@@ -161,20 +202,16 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS))
         } catch (error: Exception) {
-            status.text = "Could not open Calling Accounts settings automatically. Open Phone app settings and find Calling Accounts. Details: ${error.message}"
-            Toast.makeText(this, "Please open Phone settings > Calling Accounts.", Toast.LENGTH_LONG).show()
+            status.text = "Could not open Calling Accounts settings. Open Phone settings and find Calling Accounts. Details: ${error.message}"
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (::telecom.isInitialized && ::accountHandle.isInitialized) {
-            refreshStatus()
-        }
+        if (::telecom.isInitialized && ::accountHandle.isInitialized) refreshStatus()
     }
 
     private fun refreshStatus() {
-        // Startup stays permission-free: no protected phone-account query.
-        status.text = "Reminder calls only. Tap 'Register reminder call account' first, enable it in Calling Accounts, then return and tap the test button."
+        status.text = "Register the reminder-call account and enable it in Calling Accounts. Select a city below to schedule its 8:00 AM weather briefing."
     }
 }
