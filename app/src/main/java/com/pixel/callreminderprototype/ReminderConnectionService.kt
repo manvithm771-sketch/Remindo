@@ -60,15 +60,28 @@ class ReminderConnectionService : ConnectionService() {
                             return@TextToSpeech
                         }
 
-                        // Prefer the highest-quality installed voice for the selected language.
+                        // Use a natural speaking pace and normal pitch.
+                        textToSpeech?.setSpeechRate(0.95f)
+                        textToSpeech?.setPitch(1.0f)
+
+                        // Consider both offline and online voices. Some engines provide
+                        // higher-quality network voices, which the old offline-only filter missed.
                         val matchingVoice = textToSpeech?.voices
-                            ?.filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
-                            ?.maxByOrNull { it.quality }
+                            ?.filter { it.locale.language == locale.language }
+                            ?.maxWithOrNull(
+                                compareBy<android.speech.tts.Voice> { it.quality }
+                                    .thenBy { it.locale.country == locale.country }
+                                    .thenBy { it.isNetworkConnectionRequired }
+                            )
                         if (matchingVoice != null) {
                             textToSpeech?.voice = matchingVoice
-                            Log.i(TAG, "Selected TTS voice: ${matchingVoice.name}")
+                            Log.i(
+                                TAG,
+                                "Selected TTS voice: ${matchingVoice.name}; quality=${matchingVoice.quality}; " +
+                                    "networkRequired=${matchingVoice.isNetworkConnectionRequired}"
+                            )
                         } else {
-                            Log.w(TAG, "No offline voice found; using engine default for $locale")
+                            Log.w(TAG, "No matching voice listed; using engine default for $locale")
                         }
 
                         ttsReady = true
