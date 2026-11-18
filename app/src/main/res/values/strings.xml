@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Call Reminder</string>
+    <string name="app_description">Creates reminder calls using Android Telecom. Does not place real telephone calls or access contacts, location, SMS, camera, or microphone.</string>
+</resources>
