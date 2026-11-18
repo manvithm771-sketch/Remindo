@@ -1,0 +1,172 @@
+package com.pixel.callreminderprototype
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.util.Log
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Calendar
+
+/**
+ * Fetches a forecast for the city explicitly entered by the user.
+ * No device location is read. The report is delivered only through the
+ * app's existing Android Telecom reminder-call connection.
+ */
+class WeatherAlarmReceiver : BroadcastReceiver() {
+    companion object {
+        const val PREFS = "call_reminder_weather"
+        const val KEY_CITY = "weather_city"
+        const val KEY_LANGUAGE = "weather_language"
+        const val KEY_ENABLED = "weather_enabled"
+        private const val ACTION_WEATHER = "com.pixel.callreminderprototype.WEATHER_CALL"
+        private const val TAG = "WeatherBriefing"
+
+        fun scheduleNext(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(KEY_ENABLED, false)) return
+
+            val now = Calendar.getInstance()
+            val next = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 8)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            val intent = Intent(context, WeatherAlarmReceiver::class.java).setAction(ACTION_WEATHER)
+            val pending = PendingIntent.getBroadcast(
+                context, 8021, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            context.getSystemService(AlarmManager::class.java)
+                .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, pending)
+        }
+
+        fun fetchAndCall(context: Context, city: String, language: String) {
+            Thread {
+                try {
+                    val report = buildReport(city, language)
+                    val handle = PhoneAccountHandle(
+                        ComponentName(context, ReminderConnectionService::class.java),
+                        "call_reminder_managed_account"
+                    )
+                    val extras = android.os.Bundle().apply {
+                        putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Weather in $city")
+                        putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
+                        putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, report)
+                    }
+                    context.getSystemService(TelecomManager::class.java)
+                        .addNewIncomingCall(handle, extras)
+                    Log.i(TAG, "Weather reminder call requested for $city")
+                } catch (error: Exception) {
+                    Log.e(TAG, "Could not fetch or deliver weather for $city", error)
+                }
+            }.start()
+        }
+
+        private fun getJson(address: String): JSONObject {
+            val connection = URL(address).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                connection.setRequestProperty("Accept", "application/json")
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("Weather server returned HTTP ${connection.responseCode}")
+                }
+                return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        private fun buildReport(city: String, language: String): String {
+            val encodedCity = URLEncoder.encode(city, "UTF-8")
+            val geo = getJson(
+                "https://geocoding-api.open-meteo.com/v1/search?name=$encodedCity&count=1&language=en&format=json"
+            )
+            val results = geo.optJSONArray("results")
+                ?: throw IllegalArgumentException("City not found. Check the spelling.")
+            if (results.length() == 0) throw IllegalArgumentException("City not found. Check the spelling.")
+            val place = results.getJSONObject(0)
+            val latitude = place.getDouble("latitude")
+            val longitude = place.getDouble("longitude")
+            val resolvedCity = place.optString("name", city)
+
+            val forecast = getJson(
+                "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
+                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+                    "&timezone=auto&forecast_days=1"
+            )
+            val current = forecast.getJSONObject("current")
+            val daily = forecast.getJSONObject("daily")
+            val high = daily.getJSONArray("temperature_2m_max").optDouble(0)
+            val low = daily.getJSONArray("temperature_2m_min").optDouble(0)
+            val rain = daily.getJSONArray("precipitation_probability_max").optInt(0)
+            val sunrise = daily.getJSONArray("sunrise").optString(0).takeLast(5)
+            val sunset = daily.getJSONArray("sunset").optString(0).takeLast(5)
+            val temp = current.getDouble("temperature_2m").toInt()
+            val feels = current.getDouble("apparent_temperature").toInt()
+            val humidity = current.getInt("relative_humidity_2m")
+            val wind = current.getDouble("wind_speed_10m").toInt()
+            val condition = conditionText(current.getInt("weather_code"), language == "kn")
+
+            return if (language == "kn") {
+                "ನಮಸ್ಕಾರ. ಇದು $resolvedCity ನಗರದ ಇಂದಿನ ಹವಾಮಾನ ವರದಿ. ಈಗಿನ ತಾಪಮಾನ $temp ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್. $condition. ಅನುಭವವಾಗುವ ತಾಪಮಾನ $feels ಡಿಗ್ರಿ. ಗರಿಷ್ಠ ತಾಪಮಾನ ${high.toInt()} ಡಿಗ್ರಿ ಮತ್ತು ಕನಿಷ್ಠ ತಾಪಮಾನ ${low.toInt()} ಡಿಗ್ರಿ. ಮಳೆಯ ಸಾಧ್ಯತೆ $rain ಶೇಕಡಾ. ತೇವಾಂಶ $humidity ಶೇಕಡಾ. ಗಾಳಿಯ ವೇಗ ಗಂಟೆಗೆ $wind ಕಿಲೋಮೀಟರ್. ಸೂರ್ಯೋದಯ $sunrise ಮತ್ತು ಸೂರ್ಯಾಸ್ತ $sunset."
+            } else {
+                "Good morning. Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
+            }
+        }
+
+        private fun conditionText(code: Int, kannada: Boolean): String {
+            if (kannada) return when (code) {
+                0 -> "ಆಕಾಶ ಸ್ವಚ್ಛವಾಗಿದೆ"
+                1, 2 -> "ಭಾಗಶಃ ಮೋಡ ಕವಿದಿದೆ"
+                3 -> "ಮೋಡ ಕವಿದಿದೆ"
+                45, 48 -> "ಮಂಜು ಇದೆ"
+                in 51..67 -> "ಮಳೆ ಅಥವಾ ತುಂತುರು ಮಳೆ ಇದೆ"
+                in 71..77 -> "ಹಿಮಪಾತದ ಪರಿಸ್ಥಿತಿ ಇದೆ"
+                in 80..82 -> "ಮಳೆಯ ತುಂತುರು ಸಾಧ್ಯತೆ ಇದೆ"
+                in 95..99 -> "ಗುಡುಗು ಸಹಿತ ಮಳೆಯ ಸಾಧ್ಯತೆ ಇದೆ"
+                else -> "ಹವಾಮಾನ ಮಾಹಿತಿ ಲಭ್ಯವಿದೆ"
+            }
+            return when (code) {
+                0 -> "clear skies"
+                1 -> "mainly clear"
+                2 -> "partly cloudy"
+                3 -> "overcast"
+                45, 48 -> "foggy"
+                in 51..67 -> "drizzle or rain"
+                in 71..77 -> "snowfall"
+                in 80..82 -> "rain showers"
+                in 95..99 -> "thunderstorms"
+                else -> "variable conditions"
+            }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            scheduleNext(context)
+            return
+        }
+
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_ENABLED, false)) return
+        val city = prefs.getString(KEY_CITY, null) ?: return
+        val language = prefs.getString(KEY_LANGUAGE, "kn") ?: "kn"
+
+        // Schedule tomorrow first, so a network failure does not stop future reports.
+        scheduleNext(context)
+        fetchAndCall(context, city, language)
+    }
+}
