@@ -3,7 +3,6 @@ package com.pixel.callreminderprototype
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
@@ -77,7 +76,6 @@ class MainActivity : Activity() {
                 android.R.layout.simple_spinner_dropdown_item,
                 listOf("ಕನ್ನಡ (Kannada)", "English")
             )
-            // Kannada is the default language. Users can select English manually.
             setSelection(0)
         }
 
@@ -123,7 +121,7 @@ class MainActivity : Activity() {
     private fun registerAccount() {
         try {
             registerReminderPhoneAccount()
-            Toast.makeText(this, "Calling account registered.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Reminder account registered.", Toast.LENGTH_LONG).show()
             refreshStatus()
         } catch (error: Exception) {
             status.text = "Registration error: ${error.javaClass.simpleName}: ${error.message}"
@@ -131,9 +129,9 @@ class MainActivity : Activity() {
     }
 
     private fun registerReminderPhoneAccount() {
-        // Register only the managed Telecom provider needed to present reminders.
-        val account = PhoneAccount.builder(accountHandle, "Call Reminder Test")
-            .setAddress(Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null))
+        // Register only the managed Telecom provider required for reminder UI.
+        // No phone-number address is registered.
+        val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
             .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
             .build()
         telecom.registerPhoneAccount(account)
@@ -143,34 +141,29 @@ class MainActivity : Activity() {
         try {
             var registered = telecom.getPhoneAccount(accountHandle)
 
-            // First-time users are registered automatically before opening system settings.
             if (registered == null) {
                 registerReminderPhoneAccount()
                 registered = telecom.getPhoneAccount(accountHandle)
             }
 
             if (registered == null || !registered.isEnabled) {
-                status.text = "Enable 'Call Reminder Test' in Calling Accounts, then return and tap the test button again."
+                status.text = "Enable 'Call Reminder - Reminder Alerts' in Calling Accounts, then return and tap the test button again."
                 openCallingAccountsSettings()
                 return
             }
 
             val selectedLanguage = if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
             val extras = Bundle().apply {
-                putParcelable(
-                    TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
-                    Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null)
-                )
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Electricity Bill")
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, selectedLanguage)
             }
 
-            // This asks Android Telecom for a local synthetic reminder-call connection.
-            // It does not place a real SIM/mobile-network telephone call.
+            // Creates a local reminder-call UI through Android Telecom.
+            // No phone number is supplied and no real telephone call is placed.
             telecom.addNewIncomingCall(accountHandle, extras)
-            status.text = "Incoming-call request sent. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
+            status.text = "Reminder alert requested. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
         } catch (error: Exception) {
-            status.text = "Call request error: ${error.javaClass.simpleName}: ${error.message}"
+            status.text = "Reminder request error: ${error.javaClass.simpleName}: ${error.message}"
         }
     }
 
