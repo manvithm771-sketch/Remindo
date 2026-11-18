@@ -94,7 +94,7 @@ class ReminderConnectionService : ConnectionService() {
                 val today = LocalDate.now()
                 val day = today.dayOfMonth
                 val spokenText = if (language == "kn") {
-                    "ಹಲೋ ಬೋಸು, ಇವತ್ತು ${day}ನೇ ತಾರೀಖು. ಎಲೆಕ್ಟ್ರಿಸಿಟಿ ಬಿಲ್ ಕಟ್ಟಬೇಕು."
+                    "ಎಲ್ಲೋ ಬೋಸು, ಇವತ್ತು ${day}ನೇ ತಾರೀಕ್ ಕಣೋ, ಎಲೆಕ್ಟ್ರಿಸಿಟಿ ಬಿಲ್ ಕಟ್ಬೇಕು."
                 } else {
                     val ordinalDay = when {
                         day % 100 in 11..13 -> "${day}th"
