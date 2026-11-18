@@ -16,6 +16,14 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
+/**
+ * PURPOSE: This app creates reminder-call UI through Android Telecom only.
+ * It does not place real telephone calls, dial phone numbers, or access
+ * contacts, call logs, SMS, location, camera, microphone, or the internet.
+ *
+ * Keep this prototype permission-free unless a future, explicitly requested
+ * feature has a documented need for a specific Android permission.
+ */
 class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
@@ -109,6 +117,7 @@ class MainActivity : Activity() {
     }
 
     private fun registerReminderPhoneAccount() {
+        // Register only the managed Telecom provider needed to present reminders.
         val account = PhoneAccount.builder(accountHandle, "Call Reminder Test")
             .setAddress(Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null))
             .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
@@ -141,6 +150,9 @@ class MainActivity : Activity() {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Electricity Bill")
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, selectedLanguage)
             }
+
+            // This asks Android Telecom for a local synthetic reminder-call connection.
+            // It does not place a real SIM/mobile-network telephone call.
             telecom.addNewIncomingCall(accountHandle, extras)
             status.text = "Incoming-call request sent. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
         } catch (error: Exception) {
