@@ -61,8 +61,10 @@ class MainActivity : Activity() {
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                listOf("English", "ಕನ್ನಡ (Kannada)")
+                listOf("ಕನ್ನಡ (Kannada)", "English")
             )
+            // Kannada is the default language. Users can select English manually.
+            setSelection(0)
         }
 
         val registerButton = Button(this).apply {
@@ -79,7 +81,7 @@ class MainActivity : Activity() {
         }
 
         val note = TextView(this).apply {
-            text = "Choose English or Kannada. The selected language will be spoken after answering."
+            text = "Kannada is selected by default. Choose English if you prefer."
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 0)
@@ -130,7 +132,7 @@ class MainActivity : Activity() {
                 return
             }
 
-            val selectedLanguage = if (languageSpinner.selectedItemPosition == 1) "kn" else "en"
+            val selectedLanguage = if (languageSpinner.selectedItemPosition == 0) "kn" else "en"
             val extras = Bundle().apply {
                 putParcelable(
                     TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
