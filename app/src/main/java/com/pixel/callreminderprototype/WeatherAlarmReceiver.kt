@@ -50,7 +50,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                 .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, pending)
         }
 
-        fun fetchAndCall(context: Context, city: String, language: String) {
+        fun fetchAndCall(context: Context, city: String, language: String, pendingResult: PendingResult? = null) {
             Thread {
                 try {
                     val report = buildReport(city, language)
@@ -68,6 +68,8 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                     Log.i(TAG, "Weather reminder call requested for $city")
                 } catch (error: Exception) {
                     Log.e(TAG, "Could not fetch or deliver weather for $city", error)
+                } finally {
+                    pendingResult?.finish()
                 }
             }.start()
         }
@@ -167,6 +169,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
 
         // Schedule tomorrow first, so a network failure does not stop future reports.
         scheduleNext(context)
-        fetchAndCall(context, city, language)
+        val pendingResult = goAsync()
+        fetchAndCall(context, city, language, pendingResult)
     }
 }
