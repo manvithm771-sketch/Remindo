@@ -22,6 +22,7 @@ class ReminderConnectionService : ConnectionService() {
     companion object {
         const val EXTRA_REMINDER_TITLE = "extra_reminder_title"
         const val EXTRA_SPEECH_LANGUAGE = "extra_speech_language"
+        const val EXTRA_SPOKEN_MESSAGE = "extra_spoken_message"
         private const val TAG = "ReminderTelecomTest"
     }
 
@@ -31,6 +32,7 @@ class ReminderConnectionService : ConnectionService() {
     ): Connection {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
         val language = request.extras?.getString(EXTRA_SPEECH_LANGUAGE) ?: "en"
+        val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
         Log.i(TAG, "Local reminder alert created; title=$title; speech language=$language")
 
         return object : Connection() {
@@ -105,7 +107,7 @@ class ReminderConnectionService : ConnectionService() {
 
                 val today = LocalDate.now()
                 val day = today.dayOfMonth
-                val spokenText = if (language == "kn") {
+                val spokenText = customSpokenMessage ?: if (language == "kn") {
                     "Hello basu, ಇವತ್ತು ${day}ನೇ ತಾರೀಕ್ ಕಣೋ, ಎಲೆಕ್ಟ್ರಿಸಿಟಿ ಬಿಲ್ ಕಟ್ಬೇಕು."
                 } else {
                     val ordinalDay = when {
