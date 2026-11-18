@@ -1,0 +1,42 @@
+package com.pixel.callreminderprototype
+
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.util.Log
+
+class ReminderAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            ReminderStore.scheduleAll(context)
+            return
+        }
+        val id = intent.getStringExtra("id") ?: return
+        val title = intent.getStringExtra("title") ?: "Reminder"
+        val language = intent.getStringExtra("language") ?: "kn"
+        val repeat = intent.getStringExtra("repeat") ?: "None"
+        try {
+            val handle = PhoneAccountHandle(
+                ComponentName(context, ReminderConnectionService::class.java),
+                "call_reminder_managed_account"
+            )
+            val extras = android.os.Bundle().apply {
+                putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
+                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
+            }
+            context.getSystemService(TelecomManager::class.java)
+                .addNewIncomingCall(handle, extras)
+        } catch (error: Exception) {
+            Log.e("ReminderAlarm", "Could not request reminder call", error)
+        }
+        if (repeat == "Daily" || repeat == "Weekly") {
+            val item = ReminderStore.all(context).firstOrNull { it.id == id }
+            if (item != null) ReminderStore.schedule(context, item)
+        } else {
+            ReminderStore.setEnabled(context, id, false)
+        }
+    }
+}
