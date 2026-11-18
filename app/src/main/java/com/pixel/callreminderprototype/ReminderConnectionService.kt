@@ -7,6 +7,7 @@ import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
 import android.telecom.DisconnectCause
 import android.telecom.PhoneAccount
+import android.telecom.TelecomManager
 import android.telecom.PhoneAccountHandle
 import android.util.Log
 
@@ -27,9 +28,9 @@ class ReminderConnectionService : ConnectionService() {
             init {
                 setAddress(
                     Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null),
-                    PRESENTATION_ALLOWED
+                    TelecomManager.PRESENTATION_ALLOWED
                 )
-                setCallerDisplayName(title, PRESENTATION_ALLOWED)
+                setCallerDisplayName(title, TelecomManager.PRESENTATION_ALLOWED)
                 setRinging()
             }
 
