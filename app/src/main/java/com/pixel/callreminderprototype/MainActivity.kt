@@ -209,18 +209,7 @@ class MainActivity : Activity() {
         addGap(content, 12)
         content.addView(button("View all reminders", false) { showReminders() })
         addGap(content, 12)
-        val weather = card()
-        weather.addView(text("DAILY WEATHER CALL", 11f, teal, true))
-        addGap(weather, 6)
-        val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
-        val city = prefs.getString(WeatherAlarmReceiver.KEY_CITY, null)
-        val enabled = prefs.getBoolean(WeatherAlarmReceiver.KEY_ENABLED, false)
-        weather.addView(text(if (enabled && !city.isNullOrBlank()) "Weather call for $city" else "Weather call not set up", 16f, ink, true))
-        weather.addView(text(if (enabled) "Spoken during the 8:00 AM call" else "Choose a city in settings to enable it", 12f, muted))
-        val weatherLp = LinearLayout.LayoutParams(-1, -2)
-        weatherLp.topMargin = dp(14)
-        weather.addView(button("Weather call settings", false) { showWeatherSettings() })
-        content.addView(weather, weatherLp)
+
     }
 
     private fun showReminders() {
