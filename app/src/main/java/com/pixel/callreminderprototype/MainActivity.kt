@@ -2,6 +2,7 @@ package com.pixel.callreminderprototype
 
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.telecom.PhoneAccount
@@ -97,28 +98,35 @@ class MainActivity : Activity() {
 
     private fun registerAccount() {
         try {
-            val account = PhoneAccount.builder(accountHandle, "Call Reminder Test")
-                .setAddress(Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null))
-                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
-                .build()
-            telecom.registerPhoneAccount(account)
-            Toast.makeText(this, "Calling account registered. Check whether it is enabled.", Toast.LENGTH_LONG).show()
+            registerReminderPhoneAccount()
+            Toast.makeText(this, "Calling account registered.", Toast.LENGTH_LONG).show()
             refreshStatus()
         } catch (error: Exception) {
             status.text = "Registration error: ${error.javaClass.simpleName}: ${error.message}"
         }
     }
 
+    private fun registerReminderPhoneAccount() {
+        val account = PhoneAccount.builder(accountHandle, "Call Reminder Test")
+            .setAddress(Uri.fromParts(PhoneAccount.SCHEME_TEL, "0000000000", null))
+            .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+            .build()
+        telecom.registerPhoneAccount(account)
+    }
+
     private fun sendTestCall() {
         try {
-            val registered = telecom.getPhoneAccount(accountHandle)
+            var registered = telecom.getPhoneAccount(accountHandle)
+
+            // First-time users are registered automatically before opening system settings.
             if (registered == null) {
-                status.text = "Register the account first."
-                return
+                registerReminderPhoneAccount()
+                registered = telecom.getPhoneAccount(accountHandle)
             }
-            if (!registered.isEnabled) {
-                status.text = "The account is registered but not enabled. Enable 'Call Reminder Test' in phone settings."
-                Toast.makeText(this, "Enable the registered calling account in system settings first.", Toast.LENGTH_LONG).show()
+
+            if (registered == null || !registered.isEnabled) {
+                status.text = "Enable 'Call Reminder Test' in Calling Accounts, then return and tap the test button again."
+                openCallingAccountsSettings()
                 return
             }
 
@@ -135,6 +143,22 @@ class MainActivity : Activity() {
             status.text = "Incoming-call request sent. Speech language: ${if (selectedLanguage == "kn") "Kannada" else "English"}."
         } catch (error: Exception) {
             status.text = "Call request error: ${error.javaClass.simpleName}: ${error.message}"
+        }
+    }
+
+    private fun openCallingAccountsSettings() {
+        try {
+            startActivity(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS))
+        } catch (error: Exception) {
+            status.text = "Could not open Calling Accounts settings automatically. Open Phone app settings and find Calling Accounts. Details: ${error.message}"
+            Toast.makeText(this, "Please open Phone settings > Calling Accounts.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::telecom.isInitialized && ::accountHandle.isInitialized) {
+            refreshStatus()
         }
     }
 
