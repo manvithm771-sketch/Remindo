@@ -55,7 +55,7 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
             )
             val extras = android.os.Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, item.title)
-                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, item.language)
+                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
