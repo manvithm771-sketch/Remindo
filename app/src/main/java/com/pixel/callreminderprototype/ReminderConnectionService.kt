@@ -31,7 +31,7 @@ class ReminderConnectionService : ConnectionService() {
         request: ConnectionRequest
     ): Connection {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
-        val language = request.extras?.getString(EXTRA_SPEECH_LANGUAGE) ?: "en"
+        val language = "en"
         val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
         Log.i(TAG, "Local reminder alert created; title=$title; speech language=$language")
 
