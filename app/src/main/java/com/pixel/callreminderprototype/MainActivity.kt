@@ -297,6 +297,16 @@ class MainActivity : Activity() {
         content.addView(listCard)
         addGap(content, 18)
         content.addView(button("＋  Create reminder", true) { openEditor(null) })
+        addGap(content, 22)
+
+        // Display the user's original reminder motivation artwork unchanged.
+        val motivationImage = ImageView(this).apply {
+            setImageResource(R.drawable.reminder_motivation)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Remember: eight positive reminders"
+        }
+        content.addView(motivationImage, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun showAutomation() {
