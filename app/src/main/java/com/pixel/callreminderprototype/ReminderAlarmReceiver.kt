@@ -18,6 +18,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Reminder"
         val language = intent.getStringExtra("language") ?: "kn"
         val repeat = intent.getStringExtra("repeat") ?: "None"
+        val description = intent.getStringExtra("description").orEmpty()
         var callRequested = false
         try {
             val handle = PhoneAccountHandle(
@@ -27,6 +28,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             val extras = android.os.Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
+                putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, description)
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
