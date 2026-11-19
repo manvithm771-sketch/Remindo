@@ -227,17 +227,23 @@ class MainActivity : Activity() {
         return content
     }
 
-    private fun exactRemindoWordmark(): ImageView {
-        val encoded = resources.openRawResource(R.raw.remindo_wordmark_base64)
-            .bufferedReader().use { it.readText().trim() }
-        val bytes = Base64.decode(encoded, Base64.DEFAULT)
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        return ImageView(this).apply {
-            setImageBitmap(bitmap)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = null
-            setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "ReminDO"
+    private fun exactRemindoWordmark(): View {
+        return try {
+            val encoded = resources.openRawResource(R.raw.remindo_wordmark_base64)
+                .bufferedReader().use { it.readText().trim() }
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: throw IllegalStateException("ReminDO logo image could not be decoded")
+            ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = null
+                setBackgroundColor(Color.TRANSPARENT)
+                contentDescription = "ReminDO"
+            }
+        } catch (error: Exception) {
+            // A missing or malformed logo must never prevent the app opening.
+            text("ReminDO", 27f, ink, true)
         }
     }
 
