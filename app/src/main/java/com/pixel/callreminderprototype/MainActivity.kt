@@ -179,8 +179,13 @@ class MainActivity : Activity() {
             backLp.rightMargin = dp(8)
             titleRow.addView(back, backLp)
         }
-        val heading = text(title, 27f, ink, true)
-        titleRow.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        if (selectedTab == "reminder" && showAddButton && !showBackButton) {
+            val logo = exactRemindoWordmark()
+            titleRow.addView(logo, LinearLayout.LayoutParams(0, dp(52), 1f))
+        } else {
+            val heading = text(title, 27f, ink, true)
+            titleRow.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        }
         if (showAddButton) {
             val add = TextView(this).apply {
                 text = "+"
@@ -220,6 +225,20 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         if (showBottom) addBottomNavigation()
         return content
+    }
+
+    private fun exactRemindoWordmark(): ImageView {
+        val encoded = resources.openRawResource(R.raw.remindo_wordmark_base64)
+            .bufferedReader().use { it.readText().trim() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        return ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = null
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "ReminDO"
+        }
     }
 
     private fun exactAutomationIcon(): ImageView {
@@ -280,13 +299,13 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         selectedTab = "reminder"
-        val content = page("Good morning.", "Stay on top of what matters.", showAddButton = true)
+        val content = page("", null, showAddButton = true)
         addGap(content, 10)
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heading.addView(text("Upcoming reminders", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(text("Your Reminders", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(text("See all", 14f, Color.rgb(112, 148, 183), true).apply {
             setOnClickListener { showReminders() }
         })
