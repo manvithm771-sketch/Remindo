@@ -65,15 +65,20 @@ class ReminderConnectionService : ConnectionService() {
                         textToSpeech?.setSpeechRate(0.95f)
                         textToSpeech?.setPitch(1.0f)
 
-                        val offlineVoice = textToSpeech?.voices
+                        val settings = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+                        val savedVoiceName = settings.getString("english_voice_name", null)
+                        val availableOfflineVoices = textToSpeech?.voices
                             ?.filter {
                                 it.locale.language == locale.language &&
                                     !it.isNetworkConnectionRequired
-                            }
-                            ?.maxWithOrNull(
-                                compareBy<android.speech.tts.Voice> { it.quality }
-                                    .thenBy { it.locale.country == locale.country }
-                            )
+                            }.orEmpty()
+                        val selectedVoice = if (locale.language == "en" && !savedVoiceName.isNullOrBlank()) {
+                            availableOfflineVoices.firstOrNull { it.name == savedVoiceName }
+                        } else null
+                        val offlineVoice = selectedVoice ?: availableOfflineVoices.maxWithOrNull(
+                            compareBy<android.speech.tts.Voice> { it.quality }
+                                .thenBy { it.locale.country == locale.country }
+                        )
 
                         if (offlineVoice != null) {
                             textToSpeech?.voice = offlineVoice
