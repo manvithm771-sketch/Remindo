@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -606,6 +607,7 @@ class MainActivity : Activity() {
         val options = listOf(
             "Weather-call settings" to "City and daily 8:00 AM spoken report",
             "Language" to "Kannada or English",
+            "Voice" to "Choose an installed offline English voice",
             "Calling account setup" to "Enable reminder calls on this device",
             "Privacy & permissions" to "What this app can and cannot access",
             "About Call Reminder" to "App information and help"
@@ -618,8 +620,9 @@ class MainActivity : Activity() {
                 when (index) {
                     0 -> showWeatherSettings()
                     1 -> showLanguageSettings()
-                    2 -> showCallingSetup()
-                    3 -> showPrivacy()
+                    2 -> showVoiceSettings()
+                    3 -> showCallingSetup()
+                    4 -> showPrivacy()
                     else -> showAbout()
                 }
             }
@@ -706,6 +709,66 @@ class MainActivity : Activity() {
             content.addView(c)
             addGap(content, 10)
         }
+    }
+
+    private fun showVoiceSettings() {
+        val content = page(
+            "Voice settings",
+            "Select an English voice already installed on this phone. Voice generation remains offline."
+        )
+        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+        val selectedName = prefs.getString("english_voice_name", null)
+        val selectedLabel = text(selectedName ?: "Automatic device voice", 14f, ink, true)
+        val c = card()
+        addLabel(c, "CURRENT ENGLISH VOICE", 0)
+        c.addView(selectedLabel)
+        addGap(c, 12)
+        c.addView(button("Choose installed voice", true) {
+            val engine = TextToSpeech(this) { status ->
+                runOnUiThread {
+                    if (status != TextToSpeech.SUCCESS) {
+                        Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
+                        engineShutdownLater()
+                        return@runOnUiThread
+                    }
+                    val voices = engine.voices
+                        ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                        ?.sortedBy { it.name }
+                        .orEmpty()
+                    if (voices.isEmpty()) {
+                        Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
+                        engine.shutdown()
+                        return@runOnUiThread
+                    }
+                    val labels = voices.map { it.name + "  (" + it.locale.toLanguageTag() + ")" }.toTypedArray()
+                    val current = voices.indexOfFirst { it.name == prefs.getString("english_voice_name", null) }
+                    AlertDialog.Builder(this)
+                        .setTitle("Offline English voice")
+                        .setSingleChoiceItems(labels, current) { dialog, which ->
+                            val chosen = voices[which]
+                            prefs.edit().putString("english_voice_name", chosen.name).apply()
+                            selectedLabel.text = chosen.name
+                            engine.setLanguage(chosen.locale)
+                            engine.voice = chosen
+                            engine.speak("Hello boss. This is a voice test.", TextToSpeech.QUEUE_FLUSH, null, "voice-preview")
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton("Cancel") { _, _ -> engine.shutdown() }
+                        .setOnDismissListener { engine.shutdown() }
+                        .show()
+                }
+            }
+        })
+        addGap(c, 10)
+        c.addView(text(
+            "This setting uses voices supplied by your phone's Text-to-speech engine. It does not install a new voice model and does not clone the Adam MP3.",
+            12f, muted
+        ))
+        content.addView(c)
+    }
+
+    private fun engineShutdownLater() {
+        // No persistent speech engine is held by the settings screen.
     }
 
     private fun showCallingSetup() {
