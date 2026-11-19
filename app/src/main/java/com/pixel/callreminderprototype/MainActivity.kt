@@ -1,6 +1,7 @@
 package com.pixel.callreminderprototype
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.ComponentName
@@ -311,41 +312,135 @@ class MainActivity : Activity() {
 
     private fun showAutomation() {
         selectedTab = "automation"
-        val content = page("Automation", "Manage your automated workflows.")
-        val connection = card()
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(exactAutomationIcon(), LinearLayout.LayoutParams(dp(42), dp(34)))
-        val title = text("Workflow automation", 15f, ink, true)
-        val titleLp = LinearLayout.LayoutParams(-2, -2)
-        titleLp.leftMargin = dp(10)
-        top.addView(title, titleLp)
-        connection.addView(top)
-        addGap(connection, 18)
-        connection.addView(text("Connect your n8n", 22f, ink, true))
-        addGap(connection, 8)
-        connection.addView(text(
-            "Connect your n8n instance to manage automated workflows from Call Reminder.",
-            14f, muted
-        ))
-        addGap(connection, 18)
-        connection.addView(button("Connect n8n", true) {
-            Toast.makeText(this, "n8n connection setup is the next integration step.", Toast.LENGTH_LONG).show()
+        val content = page("Automation", "Set it once. Get a reminder call every day.")
+
+        content.addView(text("CREATE DAILY AUTOMATION", 12f, muted, true))
+        addGap(content, 10)
+
+        val weatherCard = card()
+        weatherCard.addView(text("☀  Weather report", 19f, ink, true))
+        addGap(weatherCard, 5)
+        weatherCard.addView(text("Get your selected city's weather by reminder call every day.", 13f, muted))
+        addGap(weatherCard, 12)
+        weatherCard.addView(button("＋  Set weather time", true) {
+            createDailyAutomation(AutomationStore.TYPE_WEATHER)
         })
-        content.addView(connection)
-        addGap(content, 22)
-        content.addView(text("Your workflows", 19f, ink, true))
+        content.addView(weatherCard)
+
         addGap(content, 12)
-        val empty = card()
-        empty.gravity = Gravity.CENTER
-        empty.addView(text("◇", 34f, muted, true))
-        addGap(empty, 8)
-        empty.addView(text("No workflows yet", 17f, ink, true))
-        addGap(empty, 5)
-        empty.addView(text("Connected workflows will appear here.", 13f, muted))
-        content.addView(empty)
+        val reminderCard = card()
+        reminderCard.addView(text("☎  Daily reminder", 19f, ink, true))
+        addGap(reminderCard, 5)
+        reminderCard.addView(text("Repeat a task such as taking a tablet every day at your chosen time.", 13f, muted))
+        addGap(reminderCard, 12)
+        reminderCard.addView(button("＋  Create daily reminder", true) {
+            createDailyAutomation(AutomationStore.TYPE_REMINDER)
+        })
+        content.addView(reminderCard)
+
+        addGap(content, 22)
+        content.addView(text("YOUR AUTOMATIONS", 12f, muted, true))
+        addGap(content, 10)
+
+        val items = AutomationStore.all(this).sortedWith(compareBy<AutomationItem> { it.hour }.thenBy { it.minute })
+        if (items.isEmpty()) {
+            val empty = card()
+            empty.addView(text("No automations yet", 17f, ink, true))
+            addGap(empty, 5)
+            empty.addView(text("Create a weather schedule or a daily reminder above.", 13f, muted))
+            content.addView(empty)
+            return
+        }
+
+        items.forEach { item ->
+            val c = card()
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val name = if (item.type == AutomationStore.TYPE_WEATHER) "Weather · ${item.city}" else item.title
+            info.addView(text(name, 16f, ink, true))
+            val time = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, item.hour)
+                set(Calendar.MINUTE, item.minute)
+            }
+            info.addView(text("Every day · " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(time.time), 13f, muted))
+            info.addView(text(if (item.type == AutomationStore.TYPE_WEATHER) "Weather call" else "Reminder call", 12f, teal))
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            val toggle = Switch(this).apply {
+                isChecked = item.enabled
+                setOnCheckedChangeListener { _, checked ->
+                    AutomationStore.setEnabled(this@MainActivity, item.id, checked)
+                    showAutomation()
+                }
+            }
+            row.addView(toggle)
+            c.addView(row)
+            addGap(c, 10)
+            c.addView(button("Delete", false) {
+                AutomationStore.delete(this@MainActivity, item.id)
+                showAutomation()
+            })
+            content.addView(c)
+            addGap(content, 10)
+        }
+    }
+
+    private fun createDailyAutomation(type: String) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val detail = EditText(this).apply {
+            setSingleLine(true)
+            hint = if (type == AutomationStore.TYPE_WEATHER) "City (e.g. Bengaluru)" else "Reminder (e.g. Take tablet)"
+            textSize = 16f
+        }
+        form.addView(detail, LinearLayout.LayoutParams(-1, dp(52)))
+        val language = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Kannada", "English"))
+        }
+        form.addView(language)
+        AlertDialog.Builder(this)
+            .setTitle(if (type == AutomationStore.TYPE_WEATHER) "Daily weather automation" else "Daily reminder")
+            .setMessage("Choose the city or reminder, language and daily time.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose time", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val value = detail.text.toString().trim()
+                        if (value.isBlank()) {
+                            detail.error = if (type == AutomationStore.TYPE_WEATHER) "Enter a city" else "Enter a reminder"
+                            return@setOnClickListener
+                        }
+                        val lang = if (language.selectedItemPosition == 0) "kn" else "en"
+                        TimePickerDialog(this, { _, hour, minute ->
+                            val item = AutomationItem(
+                                id = UUID.randomUUID().toString(),
+                                type = type,
+                                title = if (type == AutomationStore.TYPE_REMINDER) value else "Weather",
+                                city = if (type == AutomationStore.TYPE_WEATHER) value else "",
+                                hour = hour,
+                                minute = minute,
+                                language = lang,
+                                enabled = true
+                            )
+                            try {
+                                AutomationStore.save(this, item)
+                                Toast.makeText(this, "Daily automation saved.", Toast.LENGTH_SHORT).show()
+                                showAutomation()
+                            } catch (error: Exception) {
+                                Toast.makeText(this, error.message ?: "Could not save automation.", Toast.LENGTH_LONG).show()
+                            }
+                        }, 8, 0, false).show()
+                        dialog.dismiss()
+                    }
+                }
+                dialog.show()
+            }
     }
 
     private fun showReminders() {
