@@ -306,53 +306,47 @@ class MainActivity : Activity() {
     private fun showHome() {
         selectedTab = "reminder"
         val content = page("", null, showAddButton = true)
-        addGap(content, 10)
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        heading.addView(text("Your Reminders", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(text("See all", 14f, Color.rgb(112, 148, 183), true).apply {
-            setOnClickListener { showReminders() }
-        })
-        content.addView(heading)
-        addGap(content, 12)
         val upcoming = ReminderStore.all(this).filter { it.enabled }
             .sortedBy { it.timeMillis }.take(4)
-        val listCard = card()
+
         if (upcoming.isEmpty()) {
-            listCard.addView(text("No upcoming reminders", 15f, ink, true))
-            addGap(listCard, 5)
-            listCard.addView(text("Your scheduled reminders will appear here.", 13f, muted))
-        } else {
-            upcoming.forEachIndexed { index, item ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                val symbol = text(if (index % 2 == 0) "◉" else "▣", 23f,
-                    if (index % 2 == 0) Color.rgb(112, 148, 183) else Color.rgb(150, 116, 181), true)
-                row.addView(symbol, LinearLayout.LayoutParams(dp(42), -2))
-                val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                info.addView(text(item.title, 16f, ink, true))
-                info.addView(text(
-                    SimpleDateFormat("EEE · h:mm a", Locale.getDefault()).format(Date(item.timeMillis)),
-                    13f, muted
-                ))
-                row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(text("›", 25f, muted))
-                listCard.addView(row)
-                if (index != upcoming.lastIndex) {
-                    addGap(listCard, 12)
-                    val separator = View(this).apply { setBackgroundColor(line) }
-                    listCard.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
-                    addGap(listCard, 12)
-                }
+            content.gravity = Gravity.CENTER
+            val emptyState = text("No Reminders", 18f, ink, true).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+            }
+            content.addView(emptyState, LinearLayout.LayoutParams(-1, -1))
+            return
+        }
+
+        addGap(content, 10)
+        val listCard = card()
+        upcoming.forEachIndexed { index, item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val symbol = text(if (index % 2 == 0) "◉" else "▣", 23f,
+                if (index % 2 == 0) Color.rgb(112, 148, 183) else Color.rgb(150, 116, 181), true)
+            row.addView(symbol, LinearLayout.LayoutParams(dp(42), -2))
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            info.addView(text(item.title, 16f, ink, true))
+            info.addView(text(
+                SimpleDateFormat("EEE · h:mm a", Locale.getDefault()).format(Date(item.timeMillis)),
+                13f, muted
+            ))
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(text("›", 25f, muted))
+            listCard.addView(row)
+            if (index != upcoming.lastIndex) {
+                addGap(listCard, 12)
+                val separator = View(this).apply { setBackgroundColor(line) }
+                listCard.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
+                addGap(listCard, 12)
             }
         }
         content.addView(listCard)
         addGap(content, 18)
-
     }
 
     private fun showAutomation() {
