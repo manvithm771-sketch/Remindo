@@ -122,7 +122,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val wind = current.getDouble("wind_speed_10m").toInt()
             val condition = conditionText(current.getInt("weather_code"))
 
-            return "Good morning. Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
+            return "Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
         }
 
         private fun conditionText(code: Int): String = when (code) {
