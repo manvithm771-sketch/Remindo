@@ -115,10 +115,14 @@ class ReminderConnectionService : ConnectionService() {
                     in 5..11 -> "Good morning."
                     in 12..16 -> "Good afternoon."
                     in 17..20 -> "Good evening."
-                    else -> "Good night."
+                    else -> ""
                 }
                 val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
-                val spokenText = "Hello boss. $greeting $spokenBody"
+                val spokenText = if (greeting.isNotEmpty()) {
+                    "Hello boss. $greeting $spokenBody"
+                } else {
+                    "Hello boss. $spokenBody"
+                }
 
                 val result = textToSpeech?.speak(
                     spokenText,
