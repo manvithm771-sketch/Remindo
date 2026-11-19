@@ -714,18 +714,18 @@ class MainActivity : Activity() {
     private fun showVoiceSettings() {
         val content = page(
             "Voice settings",
-            "Select an English voice already installed on this phone. Speech generation remains offline."
+            "Choose a voice, listen to a preview, then save the one you prefer."
         )
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
         val selectedLabel = text(
-            prefs.getString("english_voice_name", null) ?: "Automatic device voice",
+            prefs.getString("english_voice_label", null) ?: "Automatic device voice",
             14f, ink, true
         )
         val c = card()
         addLabel(c, "CURRENT ENGLISH VOICE", 0)
         c.addView(selectedLabel)
         addGap(c, 12)
-        c.addView(button("Choose installed voice", true) {
+        c.addView(button("Choose and preview voices", true) {
             lateinit var engine: TextToSpeech
             engine = TextToSpeech(this) { status ->
                 runOnUiThread {
@@ -734,37 +734,85 @@ class MainActivity : Activity() {
                         engine.shutdown()
                         return@runOnUiThread
                     }
+
                     val voices = engine.voices
                         ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                        ?.sortedBy { it.name }
+                        ?.sortedWith(compareBy<android.speech.tts.Voice> { it.locale.country }.thenBy { it.name })
                         .orEmpty()
+
                     if (voices.isEmpty()) {
                         Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
                         engine.shutdown()
                         return@runOnUiThread
                     }
-                    val labels = voices.map { it.name + "  (" + it.locale.toLanguageTag() + ")" }.toTypedArray()
-                    val current = voices.indexOfFirst {
-                        it.name == prefs.getString("english_voice_name", null)
-                    }
-                    val dialog = AlertDialog.Builder(this)
-                        .setTitle("Offline English voice")
-                        .setSingleChoiceItems(labels, current) { choiceDialog, which ->
-                            val chosen = voices[which]
-                            prefs.edit().putString("english_voice_name", chosen.name).apply()
-                            selectedLabel.text = chosen.name
-                            choiceDialog.dismiss()
+
+                    val labels = voices.mapIndexed { index, voice ->
+                        val country = voice.locale.getDisplayCountry(Locale.ENGLISH)
+                            .ifBlank { voice.locale.toLanguageTag() }
+                        val sameCountryBefore = voices.take(index).count {
+                            it.locale.country == voice.locale.country
                         }
+                        "English ($country) · Voice ${sameCountryBefore + 1}"
+                    }.toTypedArray()
+
+                    var selectedIndex = voices.indexOfFirst {
+                        it.name == prefs.getString("english_voice_name", null)
+                    }.let { if (it >= 0) it else 0 }
+
+                    val dialog = AlertDialog.Builder(this)
+                        .setTitle("Choose an English voice")
+                        .setSingleChoiceItems(labels, selectedIndex) { _, which ->
+                            selectedIndex = which
+                        }
+                        .setNeutralButton("Preview", null)
+                        .setPositiveButton("Use selected voice", null)
                         .setNegativeButton("Cancel", null)
                         .create()
-                    dialog.setOnDismissListener { engine.shutdown() }
+
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                            val voice = voices[selectedIndex]
+                            val languageResult = engine.setLanguage(voice.locale)
+                            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+                                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                            ) {
+                                Toast.makeText(this, "This voice is not available for playback.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                engine.voice = voice
+                                engine.setSpeechRate(0.92f)
+                                engine.setPitch(1.0f)
+                                engine.speak(
+                                    "Hello boss. This is a preview of this English voice. Your reminders will be spoken using this voice.",
+                                    TextToSpeech.QUEUE_FLUSH,
+                                    null,
+                                    "voice-picker-preview"
+                                )
+                            }
+                        }
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val chosen = voices[selectedIndex]
+                            val label = labels[selectedIndex]
+                            prefs.edit()
+                                .putString("english_voice_name", chosen.name)
+                                .putString("english_voice_label", label)
+                                .apply()
+                            selectedLabel.text = label
+                            engine.stop()
+                            dialog.dismiss()
+                        }
+                    }
+
+                    dialog.setOnDismissListener {
+                        engine.stop()
+                        engine.shutdown()
+                    }
                     dialog.show()
                 }
             }
         })
         addGap(c, 10)
         c.addView(text(
-            "This uses voices supplied by your phone's Text-to-speech engine. It does not download a new model or clone the Adam MP3.",
+            "Tap a voice, press Preview to hear it, then press Use selected voice to save it. These are voices supplied by your phone. This does not clone the Adam MP3.",
             12f, muted
         ))
         content.addView(c)
