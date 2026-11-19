@@ -34,7 +34,7 @@ object ReminderStore {
                     o.optString("id"),
                     o.optString("title"),
                     o.optLong("timeMillis"),
-                    o.optString("language", "kn"),
+                    o.optString("language", "en"),
                     o.optString("repeat", "None"),
                     o.optBoolean("enabled", true),
                     o.optString("description", "")
