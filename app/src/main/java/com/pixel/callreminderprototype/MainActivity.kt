@@ -139,17 +139,39 @@ class MainActivity : Activity() {
         parent.addView(label, lp)
     }
 
-    private fun page(title: String, subtitle: String? = null, showBottom: Boolean = true): LinearLayout {
+    private fun page(
+        title: String,
+        subtitle: String? = null,
+        showBottom: Boolean = true,
+        showAddButton: Boolean = false
+    ): LinearLayout {
         root.removeAllViews()
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(22), dp(22), dp(12))
             setBackgroundColor(canvas)
         }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val heading = text(title, 27f, ink, true)
-        val headingLp = LinearLayout.LayoutParams(-1, -2)
-        headingLp.topMargin = dp(7)
-        header.addView(heading, headingLp)
+        titleRow.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        if (showAddButton) {
+            val add = TextView(this).apply {
+                text = "+"
+                textSize = 29f
+                setTextColor(white)
+                gravity = Gravity.CENTER
+                background = rounded(teal, 14)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Add reminder"
+                setOnClickListener { openEditor(null) }
+            }
+            titleRow.addView(add, LinearLayout.LayoutParams(dp(46), dp(46)))
+        }
+        header.addView(titleRow)
         if (subtitle != null) {
             val sub = text(subtitle, 14f, muted)
             val subLp = LinearLayout.LayoutParams(-1, -2)
@@ -229,28 +251,8 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         selectedTab = "reminder"
-        val content = page("Good morning.", "Stay on top of what matters.")
-        val next = ReminderStore.all(this).filter { it.enabled }.minByOrNull { it.timeMillis }
-        val hero = card()
-        hero.addView(text("NEXT REMINDER", 12f, muted, true))
-        addGap(hero, 10)
-        hero.addView(text(next?.title ?: "Nothing scheduled yet", 23f, ink, true))
-        addGap(hero, 8)
-        hero.addView(text(
-            next?.let { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it.timeMillis)) }
-                ?: "Create your first reminder.",
-            29f, teal, true
-        ))
-        addGap(hero, 6)
-        hero.addView(text(
-            next?.let { SimpleDateFormat("EEEE · d MMMM", Locale.getDefault()).format(Date(it.timeMillis)) }
-                ?: "No reminder scheduled",
-            14f, muted
-        ))
-        addGap(hero, 12)
-        hero.addView(text("☎  Reminder call scheduled", 14f, Color.rgb(112, 148, 183)))
-        content.addView(hero)
-        addGap(content, 22)
+        val content = page("Good morning.", "Stay on top of what matters.", showAddButton = true)
+        addGap(content, 10)
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -296,8 +298,6 @@ class MainActivity : Activity() {
         }
         content.addView(listCard)
         addGap(content, 18)
-        content.addView(button("＋  Create reminder", true) { openEditor(null) })
-        addGap(content, 22)
 
     }
 
