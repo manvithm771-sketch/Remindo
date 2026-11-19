@@ -107,19 +107,8 @@ class ReminderConnectionService : ConnectionService() {
 
                 val today = LocalDate.now()
                 val day = today.dayOfMonth
-                val spokenText = customSpokenMessage ?: if (language == "kn") {
-                    "Hello basu, ಇವತ್ತು ${day}ನೇ ತಾರೀಕ್ ಕಣೋ, ಎಲೆಕ್ಟ್ರಿಸಿಟಿ ಬಿಲ್ ಕಟ್ಬೇಕು."
-                } else {
-                    val ordinalDay = when {
-                        day % 100 in 11..13 -> "${day}th"
-                        day % 10 == 1 -> "${day}st"
-                        day % 10 == 2 -> "${day}nd"
-                        day % 10 == 3 -> "${day}rd"
-                        else -> "${day}th"
-                    }
-                    val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-                    "Hello Boss, today is $ordinalDay $weekday. Time to pay $title."
-                }
+                val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
+                val spokenText = "Hello boss. $spokenBody"
 
                 val result = textToSpeech?.speak(
                     spokenText,
