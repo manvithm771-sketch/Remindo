@@ -184,16 +184,19 @@ class MainActivity : Activity() {
         if (showAddButton) {
             val add = TextView(this).apply {
                 text = "+"
-                textSize = 29f
-                setTextColor(white)
+                textSize = 30f
+                setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                background = rounded(teal, 14)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(185, 91, 31)) // #B95B1F dark orange
+                }
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Add reminder"
                 setOnClickListener { openEditor(null) }
             }
-            titleRow.addView(add, LinearLayout.LayoutParams(dp(46), dp(46)))
+            titleRow.addView(add, LinearLayout.LayoutParams(dp(50), dp(50)))
         }
         header.addView(titleRow)
         if (subtitle != null) {
