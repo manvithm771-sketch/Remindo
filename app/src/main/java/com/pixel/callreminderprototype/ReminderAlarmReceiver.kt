@@ -18,6 +18,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Reminder"
         val language = intent.getStringExtra("language") ?: "kn"
         val repeat = intent.getStringExtra("repeat") ?: "None"
+        var callRequested = false
         try {
             val handle = PhoneAccountHandle(
                 ComponentName(context, ReminderConnectionService::class.java),
@@ -29,14 +30,18 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
+            callRequested = true
         } catch (error: Exception) {
             Log.e("ReminderAlarm", "Could not request reminder call", error)
         }
+
         if (repeat == "Daily" || repeat == "Weekly") {
             val item = ReminderStore.all(context).firstOrNull { it.id == id }
             if (item != null) ReminderStore.schedule(context, item)
-        } else {
-            ReminderStore.setEnabled(context, id, false)
+        } else if (callRequested) {
+            // A one-time reminder is removed only after Android accepts
+            // the request to show its reminder-call interface.
+            ReminderStore.delete(context, id)
         }
     }
 }
