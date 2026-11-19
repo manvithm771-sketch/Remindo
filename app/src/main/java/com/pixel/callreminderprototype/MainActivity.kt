@@ -146,7 +146,6 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(22), dp(22), dp(12))
             setBackgroundColor(canvas)
         }
-        header.addView(text("CALL REMINDER", 11f, muted, true))
         val heading = text(title, 27f, ink, true)
         val headingLp = LinearLayout.LayoutParams(-1, -2)
         headingLp.topMargin = dp(7)
