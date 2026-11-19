@@ -143,7 +143,9 @@ class MainActivity : Activity() {
         title: String,
         subtitle: String? = null,
         showBottom: Boolean = true,
-        showAddButton: Boolean = false
+        showAddButton: Boolean = false,
+        showBackButton: Boolean = false,
+        onBack: (() -> Unit)? = null
     ): LinearLayout {
         root.removeAllViews()
         val header = LinearLayout(this).apply {
@@ -154,6 +156,21 @@ class MainActivity : Activity() {
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+        }
+        if (showBackButton) {
+            val back = TextView(this).apply {
+                text = "‹"
+                textSize = 38f
+                setTextColor(ink)
+                gravity = Gravity.CENTER
+                contentDescription = "Back"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onBack?.invoke() }
+            }
+            val backLp = LinearLayout.LayoutParams(dp(42), dp(46))
+            backLp.rightMargin = dp(8)
+            titleRow.addView(back, backLp)
         }
         val heading = text(title, 27f, ink, true)
         titleRow.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
@@ -486,7 +503,12 @@ class MainActivity : Activity() {
         editorDate = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
         editorTime = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
         editorLanguage = item?.language ?: currentLanguage()
-        val content = page(if (item == null) "New reminder" else "Edit reminder", "Choose when to receive your spoken reminder.", false)
+        val content = page(
+            if (item == null) "New reminder" else "Edit reminder",
+            showBottom = false,
+            showBackButton = true,
+            onBack = { showHome() }
+        )
         val form = card()
         addLabel(form, "REMINDER TITLE", 0)
         titleInput = EditText(this).apply {
@@ -504,23 +526,9 @@ class MainActivity : Activity() {
         addLabel(form, "TIME")
         timeButton = button(timeLabel(), false) { pickTime() }
         form.addView(timeButton)
-        addLabel(form, "REPEAT")
-        repeatSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("None", "Daily", "Weekly"))
-            setSelection(listOf("None", "Daily", "Weekly").indexOf(item?.repeat ?: "None").coerceAtLeast(0))
-        }
-        form.addView(repeatSpinner)
-        addLabel(form, "SPOKEN LANGUAGE")
-        val lang = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lang.addView(button("ಕನ್ನಡ", editorLanguage == "kn") { editorLanguage = "kn"; openEditor(editorItem) }, LinearLayout.LayoutParams(0, -2, 1f))
-        val englishLp = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) }
-        lang.addView(button("English", editorLanguage == "en") { editorLanguage = "en"; openEditor(editorItem) }, englishLp)
-        form.addView(lang)
         content.addView(form)
         addGap(content, 16)
         content.addView(button("Save reminder", true) { saveEditor() })
-        addGap(content, 8)
-        content.addView(button("Cancel", false) { showReminders() })
     }
 
     private fun dateLabel(): String = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(editorDate.time)
@@ -557,9 +565,10 @@ class MainActivity : Activity() {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        val repeat = repeatSpinner?.selectedItem?.toString() ?: "None"
+        val repeat = editorItem?.repeat ?: "None"
+        val language = currentLanguage()
         val id = editorItem?.id ?: UUID.randomUUID().toString()
-        ReminderStore.save(this, ReminderItem(id, title, time.timeInMillis, editorLanguage, repeat, true))
+        ReminderStore.save(this, ReminderItem(id, title, time.timeInMillis, language, repeat, true))
         Toast.makeText(this, "Reminder saved.", Toast.LENGTH_SHORT).show()
         showReminders()
     }
