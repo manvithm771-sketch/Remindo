@@ -110,10 +110,15 @@ class ReminderConnectionService : ConnectionService() {
             private fun speakIfReady() {
                 if (connectionEnded || !oneSecondAfterAnswer || !ttsReady) return
 
-                val today = LocalDate.now()
-                val day = today.dayOfMonth
+                val hour = java.time.LocalTime.now().hour
+                val greeting = when (hour) {
+                    in 5..11 -> "Good morning."
+                    in 12..16 -> "Good afternoon."
+                    in 17..20 -> "Good evening."
+                    else -> "Good night."
+                }
                 val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
-                val spokenText = "Hello boss. $spokenBody"
+                val spokenText = "Hello boss. $greeting $spokenBody"
 
                 val result = textToSpeech?.speak(
                     spokenText,
