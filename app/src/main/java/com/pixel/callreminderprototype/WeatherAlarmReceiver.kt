@@ -53,14 +53,14 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
         fun fetchAndCall(context: Context, city: String, language: String, pendingResult: PendingResult? = null) {
             Thread {
                 try {
-                    val report = buildReport(city, language)
+                    val report = buildReport(city)
                     val handle = PhoneAccountHandle(
                         ComponentName(context, ReminderConnectionService::class.java),
                         "call_reminder_managed_account"
                     )
                     val extras = android.os.Bundle().apply {
                         putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Weather in $city")
-                        putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
+                        putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
                         putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, report)
                     }
                     context.getSystemService(TelecomManager::class.java)
@@ -90,7 +90,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             }
         }
 
-        private fun buildReport(city: String, language: String): String {
+        private fun buildReport(city: String): String {
             val encodedCity = URLEncoder.encode(city, "UTF-8")
             val geo = getJson(
                 "https://geocoding-api.open-meteo.com/v1/search?name=$encodedCity&count=1&language=en&format=json"
@@ -120,39 +120,22 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val feels = current.getDouble("apparent_temperature").toInt()
             val humidity = current.getInt("relative_humidity_2m")
             val wind = current.getDouble("wind_speed_10m").toInt()
-            val condition = conditionText(current.getInt("weather_code"), language == "kn")
+            val condition = conditionText(current.getInt("weather_code"))
 
-            return if (language == "kn") {
-                "ನಮಸ್ಕಾರ. ಇದು $resolvedCity ನಗರದ ಇಂದಿನ ಹವಾಮಾನ ವರದಿ. ಈಗಿನ ತಾಪಮಾನ $temp ಡಿಗ್ರಿ ಸೆಲ್ಸಿಯಸ್. $condition. ಅನುಭವವಾಗುವ ತಾಪಮಾನ $feels ಡಿಗ್ರಿ. ಗರಿಷ್ಠ ತಾಪಮಾನ ${high.toInt()} ಡಿಗ್ರಿ ಮತ್ತು ಕನಿಷ್ಠ ತಾಪಮಾನ ${low.toInt()} ಡಿಗ್ರಿ. ಮಳೆಯ ಸಾಧ್ಯತೆ $rain ಶೇಕಡಾ. ತೇವಾಂಶ $humidity ಶೇಕಡಾ. ಗಾಳಿಯ ವೇಗ ಗಂಟೆಗೆ $wind ಕಿಲೋಮೀಟರ್. ಸೂರ್ಯೋದಯ $sunrise ಮತ್ತು ಸೂರ್ಯಾಸ್ತ $sunset."
-            } else {
-                "Good morning. Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
-            }
+            return "Good morning. Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
         }
 
-        private fun conditionText(code: Int, kannada: Boolean): String {
-            if (kannada) return when (code) {
-                0 -> "ಆಕಾಶ ಸ್ವಚ್ಛವಾಗಿದೆ"
-                1, 2 -> "ಭಾಗಶಃ ಮೋಡ ಕವಿದಿದೆ"
-                3 -> "ಮೋಡ ಕವಿದಿದೆ"
-                45, 48 -> "ಮಂಜು ಇದೆ"
-                in 51..67 -> "ಮಳೆ ಅಥವಾ ತುಂತುರು ಮಳೆ ಇದೆ"
-                in 71..77 -> "ಹಿಮಪಾತದ ಪರಿಸ್ಥಿತಿ ಇದೆ"
-                in 80..82 -> "ಮಳೆಯ ತುಂತುರು ಸಾಧ್ಯತೆ ಇದೆ"
-                in 95..99 -> "ಗುಡುಗು ಸಹಿತ ಮಳೆಯ ಸಾಧ್ಯತೆ ಇದೆ"
-                else -> "ಹವಾಮಾನ ಮಾಹಿತಿ ಲಭ್ಯವಿದೆ"
-            }
-            return when (code) {
-                0 -> "clear skies"
-                1 -> "mainly clear"
-                2 -> "partly cloudy"
-                3 -> "overcast"
-                45, 48 -> "foggy"
-                in 51..67 -> "drizzle or rain"
-                in 71..77 -> "snowfall"
-                in 80..82 -> "rain showers"
-                in 95..99 -> "thunderstorms"
-                else -> "variable conditions"
-            }
+        private fun conditionText(code: Int): String = when (code) {
+            0 -> "clear skies"
+            1 -> "mainly clear"
+            2 -> "partly cloudy"
+            3 -> "overcast"
+            45, 48 -> "foggy"
+            in 51..67 -> "drizzle or rain"
+            in 71..77 -> "snowfall"
+            in 80..82 -> "rain showers"
+            in 95..99 -> "thunderstorms"
+            else -> "variable conditions"
         }
     }
 
@@ -165,7 +148,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ENABLED, false)) return
         val city = prefs.getString(KEY_CITY, null) ?: return
-        val language = prefs.getString(KEY_LANGUAGE, "kn") ?: "kn"
+        val language = "en"
 
         // Schedule tomorrow first, so a network failure does not stop future reports.
         scheduleNext(context)
