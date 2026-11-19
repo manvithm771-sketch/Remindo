@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private var editorDate = Calendar.getInstance()
     private var editorTime = Calendar.getInstance()
     private var titleInput: EditText? = null
+    private var descriptionInput: EditText? = null
     private var dateButton: Button? = null
     private var timeButton: Button? = null
     private var repeatSpinner: Spinner? = null
@@ -513,13 +514,25 @@ class MainActivity : Activity() {
         addLabel(form, "REMINDER TITLE", 0)
         titleInput = EditText(this).apply {
             setSingleLine(true)
-            hint = "e.g. Call Mum"
+            hint = "e.g. Electricity bill"
             textSize = 15f
             setText(item?.title ?: "")
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(canvas, 12, line)
         }
         form.addView(titleInput, LinearLayout.LayoutParams(-1, dp(52)))
+        addLabel(form, "DESCRIPTION")
+        descriptionInput = EditText(this).apply {
+            hint = "Write what you want to hear during the call"
+            textSize = 15f
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            setText(item?.description ?: "")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(canvas, 12, line)
+        }
+        form.addView(descriptionInput, LinearLayout.LayoutParams(-1, dp(104)))
         addLabel(form, "DATE")
         dateButton = button(dateLabel(), false) { pickDate() }
         form.addView(dateButton)
@@ -565,10 +578,15 @@ class MainActivity : Activity() {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
+        val description = descriptionInput?.text?.toString()?.trim().orEmpty()
+        if (description.isBlank()) {
+            Toast.makeText(this, "Enter a reminder description.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val repeat = editorItem?.repeat ?: "None"
         val language = currentLanguage()
         val id = editorItem?.id ?: UUID.randomUUID().toString()
-        ReminderStore.save(this, ReminderItem(id, title, time.timeInMillis, language, repeat, true))
+        ReminderStore.save(this, ReminderItem(id, title, time.timeInMillis, language, repeat, true, description))
         Toast.makeText(this, "Reminder saved.", Toast.LENGTH_SHORT).show()
         showReminders()
     }
