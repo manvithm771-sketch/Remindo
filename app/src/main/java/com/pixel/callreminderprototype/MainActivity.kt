@@ -58,6 +58,16 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         showHome()
+
+        // First-launch setup: register the local Telecom account and open
+        // Android's Calling Accounts settings. The user must enable it there.
+        val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
+        if (!setupPrefs.getBoolean("calling_account_setup_opened", false)) {
+            setupPrefs.edit().putBoolean("calling_account_setup_opened", true).apply()
+            root.post {
+                registerAccount()
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
