@@ -6,6 +6,9 @@ import android.app.TimePickerDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.content.res.ColorStateList
+import android.util.Base64
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -34,12 +37,13 @@ class MainActivity : Activity() {
     private var timeButton: Button? = null
     private var repeatSpinner: Spinner? = null
     private var editorLanguage = "kn"
+    private var selectedTab = "reminder"
 
-    private val ink = Color.rgb(24, 37, 59)
-    private val muted = Color.rgb(105, 119, 139)
-    private val teal = Color.rgb(0, 137, 123)
-    private val canvas = Color.rgb(246, 248, 251)
-    private val line = Color.rgb(226, 232, 240)
+    private val ink = Color.rgb(25, 25, 29)
+    private val muted = Color.rgb(126, 126, 134)
+    private val teal = Color.rgb(52, 120, 246)
+    private val canvas = Color.rgb(243, 242, 248)
+    private val line = Color.rgb(229, 228, 234)
     private val white = Color.WHITE
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -123,19 +127,18 @@ class MainActivity : Activity() {
         root.removeAllViews()
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(18), dp(22), dp(12))
-            setBackgroundColor(white)
+            setPadding(dp(22), dp(22), dp(22), dp(12))
+            setBackgroundColor(canvas)
         }
-        val brand = text("PIXEL  •  CALL REMINDER", 11f, teal, true)
-        header.addView(brand)
-        val heading = text(title, 25f, ink, true)
+        header.addView(text("CALL REMINDER", 11f, muted, true))
+        val heading = text(title, 27f, ink, true)
         val headingLp = LinearLayout.LayoutParams(-1, -2)
-        headingLp.topMargin = dp(6)
+        headingLp.topMargin = dp(7)
         header.addView(heading, headingLp)
         if (subtitle != null) {
-            val sub = text(subtitle, 13f, muted)
+            val sub = text(subtitle, 14f, muted)
             val subLp = LinearLayout.LayoutParams(-1, -2)
-            subLp.topMargin = dp(4)
+            subLp.topMargin = dp(5)
             header.addView(sub, subLp)
         }
         root.addView(header)
@@ -145,7 +148,7 @@ class MainActivity : Activity() {
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(22))
+            setPadding(dp(18), dp(14), dp(18), dp(22))
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -153,76 +156,175 @@ class MainActivity : Activity() {
         return content
     }
 
+    private fun exactAutomationIcon(): ImageView {
+        val encoded = resources.openRawResource(R.raw.automation_nodes_icon_base64)
+            .bufferedReader().use { it.readText().trim() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        return ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = null
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "Automation"
+        }
+    }
+
     private fun addBottomNavigation() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(white)
+            setBackgroundColor(canvas)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        fun navButton(label: String, action: () -> Unit) {
-            val b = TextView(this).apply {
-                text = label
-                textSize = 12f
-                setTextColor(teal)
+        fun item(label: String, selected: Boolean, icon: View, action: () -> Unit) {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(8), dp(10), dp(8), dp(10))
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(8), dp(3), dp(8), dp(3))
                 setOnClickListener { action() }
             }
-            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+            val iconLp = LinearLayout.LayoutParams(dp(30), dp(28))
+            column.addView(icon, iconLp)
+            val caption = text(label, 12f, if (selected) teal else muted, selected)
+            caption.gravity = Gravity.CENTER
+            val labelLp = LinearLayout.LayoutParams(-1, -2)
+            labelLp.topMargin = dp(4)
+            column.addView(caption, labelLp)
+            nav.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        navButton("⌂  Home") { showHome() }
-        navButton("▤  Reminders") { showReminders() }
-        navButton("⚙  Settings") { showSettings() }
+        fun systemIcon(resource: Int, tint: Int): ImageView =
+            ImageView(this).apply {
+                setImageResource(resource)
+                imageTintList = ColorStateList.valueOf(tint)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = null
+            }
+        item("Reminder", selectedTab == "reminder",
+            systemIcon(android.R.drawable.ic_lock_idle_alarm, if (selectedTab == "reminder") teal else muted)
+        ) { showHome() }
+        item("Automation", selectedTab == "automation", exactAutomationIcon()) { showAutomation() }
+        item("Settings", selectedTab == "settings",
+            systemIcon(android.R.drawable.ic_menu_manage, if (selectedTab == "settings") teal else muted)
+        ) { showSettings() }
         root.addView(nav)
     }
 
     private fun showHome() {
-        val content = page("Your day, organised", "Never miss an important moment.")
+        selectedTab = "reminder"
+        val content = page("Good morning.", "Stay on top of what matters.")
         val next = ReminderStore.all(this).filter { it.enabled }.minByOrNull { it.timeMillis }
         val hero = card()
-        hero.addView(text("NEXT REMINDER", 11f, teal, true))
+        hero.addView(text("NEXT REMINDER", 12f, muted, true))
+        addGap(hero, 10)
+        hero.addView(text(next?.title ?: "Nothing scheduled yet", 23f, ink, true))
         addGap(hero, 8)
-        hero.addView(text(next?.title ?: "Nothing scheduled yet", 21f, ink, true))
-        addGap(hero, 4)
         hero.addView(text(
-            next?.let { SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(it.timeMillis)) }
-                ?: "Create your first reminder call.",
-            13f, muted
+            next?.let { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it.timeMillis)) }
+                ?: "Create your first reminder.",
+            29f, teal, true
         ))
-        addGap(hero, 14)
-        hero.addView(button("＋  Add reminder", true) { openEditor(null) })
+        addGap(hero, 6)
+        hero.addView(text(
+            next?.let { SimpleDateFormat("EEEE · d MMMM", Locale.getDefault()).format(Date(it.timeMillis)) }
+                ?: "No reminder scheduled",
+            14f, muted
+        ))
+        addGap(hero, 12)
+        hero.addView(text("☎  Reminder call scheduled", 14f, Color.rgb(112, 148, 183)))
         content.addView(hero)
-        addGap(content, 16)
-        content.addView(text("Upcoming reminders", 18f, ink, true))
-        addGap(content, 8)
+        addGap(content, 22)
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(text("Upcoming reminders", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(text("See all", 14f, Color.rgb(112, 148, 183), true).apply {
+            setOnClickListener { showReminders() }
+        })
+        content.addView(heading)
+        addGap(content, 12)
         val upcoming = ReminderStore.all(this).filter { it.enabled }
             .sortedBy { it.timeMillis }.take(4)
+        val listCard = card()
         if (upcoming.isEmpty()) {
-            val empty = card()
-            empty.addView(text("Your upcoming reminders will appear here.", 14f, muted))
-            content.addView(empty)
+            listCard.addView(text("No upcoming reminders", 15f, ink, true))
+            addGap(listCard, 5)
+            listCard.addView(text("Your scheduled reminders will appear here.", 13f, muted))
         } else {
-            upcoming.forEach { item ->
-                val row = card()
-                row.orientation = LinearLayout.HORIZONTAL
-                row.gravity = Gravity.CENTER_VERTICAL
+            upcoming.forEachIndexed { index, item ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val symbol = text(if (index % 2 == 0) "◉" else "▣", 23f,
+                    if (index % 2 == 0) Color.rgb(112, 148, 183) else Color.rgb(150, 116, 181), true)
+                row.addView(symbol, LinearLayout.LayoutParams(dp(42), -2))
                 val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                info.addView(text(item.title, 15f, ink, true))
-                info.addView(text(SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(item.timeMillis)), 12f, muted))
+                info.addView(text(item.title, 16f, ink, true))
+                info.addView(text(
+                    SimpleDateFormat("EEE · h:mm a", Locale.getDefault()).format(Date(item.timeMillis)),
+                    13f, muted
+                ))
                 row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(text(if (item.repeat == "None") "Once" else item.repeat, 11f, teal, true))
-                content.addView(row)
-                addGap(content, 8)
+                row.addView(text("›", 25f, muted))
+                listCard.addView(row)
+                if (index != upcoming.lastIndex) {
+                    addGap(listCard, 12)
+                    val separator = View(this).apply { setBackgroundColor(line) }
+                    listCard.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
+                    addGap(listCard, 12)
+                }
             }
         }
-        addGap(content, 12)
-        content.addView(button("View all reminders", false) { showReminders() })
-        addGap(content, 12)
+        content.addView(listCard)
+        addGap(content, 18)
+        content.addView(button("＋  Create reminder", true) { openEditor(null) })
+    }
 
+    private fun showAutomation() {
+        selectedTab = "automation"
+        val content = page("Automation", "Manage your automated workflows.")
+        val connection = card()
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(exactAutomationIcon(), LinearLayout.LayoutParams(dp(42), dp(34)))
+        val title = text("Workflow automation", 15f, ink, true)
+        val titleLp = LinearLayout.LayoutParams(-2, -2)
+        titleLp.leftMargin = dp(10)
+        top.addView(title, titleLp)
+        connection.addView(top)
+        addGap(connection, 18)
+        connection.addView(text("Connect your n8n", 22f, ink, true))
+        addGap(connection, 8)
+        connection.addView(text(
+            "Connect your n8n instance to manage automated workflows from Call Reminder.",
+            14f, muted
+        ))
+        addGap(connection, 18)
+        connection.addView(button("Connect n8n", true) {
+            Toast.makeText(this, "n8n connection setup is the next integration step.", Toast.LENGTH_LONG).show()
+        })
+        content.addView(connection)
+        addGap(content, 22)
+        content.addView(text("Your workflows", 19f, ink, true))
+        addGap(content, 12)
+        val empty = card()
+        empty.gravity = Gravity.CENTER
+        empty.addView(text("◇", 34f, muted, true))
+        addGap(empty, 8)
+        empty.addView(text("No workflows yet", 17f, ink, true))
+        addGap(empty, 5)
+        empty.addView(text("Connected workflows will appear here.", 13f, muted))
+        content.addView(empty)
     }
 
     private fun showReminders() {
+        selectedTab = "reminder"
         val content = page("Reminders", "Manage every reminder in one place.")
         content.addView(button("＋  Create reminder", true) { openEditor(null) })
         addGap(content, 14)
@@ -361,6 +463,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
+        selectedTab = "settings"
         val content = page("Settings", "Manage your Call Reminder preferences.")
         val options = listOf(
             "Weather-call settings" to "City and daily 8:00 AM spoken report",
