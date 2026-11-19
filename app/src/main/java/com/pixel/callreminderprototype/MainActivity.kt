@@ -46,6 +46,8 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(126, 126, 134)
     private val teal = Color.rgb(52, 120, 246)
     private val canvas = Color.rgb(243, 242, 248)
+    private val reminderCanvas = Color.rgb(221, 198, 163) // #DDC6A3
+    private val reminderSurface = Color.rgb(243, 233, 217) // warm cream cards and fields
     private val line = Color.rgb(229, 228, 234)
     private val white = Color.WHITE
 
@@ -125,7 +127,7 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = rounded(white, 18, line)
+        background = rounded(if (selectedTab == "reminder") reminderSurface else white, 18, line)
         elevation = dp(1).toFloat()
     }
 
@@ -149,11 +151,14 @@ class MainActivity : Activity() {
         showBackButton: Boolean = false,
         onBack: (() -> Unit)? = null
     ): LinearLayout {
+        val pageCanvas = if (selectedTab == "reminder") reminderCanvas else canvas
         root.removeAllViews()
+        root.setBackgroundColor(pageCanvas)
+        window.statusBarColor = pageCanvas
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(22), dp(22), dp(12))
-            setBackgroundColor(canvas)
+            setBackgroundColor(pageCanvas)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -201,10 +206,12 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
+            setBackgroundColor(pageCanvas)
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(22))
+            setBackgroundColor(pageCanvas)
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -230,7 +237,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(canvas)
+            setBackgroundColor(if (selectedTab == "reminder") reminderCanvas else canvas)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         fun item(label: String, selected: Boolean, icon: View, action: () -> Unit) {
@@ -519,7 +526,7 @@ class MainActivity : Activity() {
             textSize = 15f
             setText(item?.title ?: "")
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(canvas, 12, line)
+            background = rounded(if (selectedTab == "reminder") reminderSurface else canvas, 12, line)
         }
         form.addView(titleInput, LinearLayout.LayoutParams(-1, dp(52)))
         addLabel(form, "DESCRIPTION")
@@ -531,7 +538,7 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.START
             setText(item?.description ?: "")
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(canvas, 12, line)
+            background = rounded(if (selectedTab == "reminder") reminderSurface else canvas, 12, line)
         }
         form.addView(descriptionInput, LinearLayout.LayoutParams(-1, dp(104)))
         addLabel(form, "DATE")
