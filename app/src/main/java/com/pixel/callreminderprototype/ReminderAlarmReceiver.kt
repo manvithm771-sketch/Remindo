@@ -16,7 +16,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
         val id = intent.getStringExtra("id") ?: return
         val title = intent.getStringExtra("title") ?: "Reminder"
-        val language = intent.getStringExtra("language") ?: "kn"
+        val language = "en"
         val repeat = intent.getStringExtra("repeat") ?: "None"
         val description = intent.getStringExtra("description").orEmpty()
         var callRequested = false
