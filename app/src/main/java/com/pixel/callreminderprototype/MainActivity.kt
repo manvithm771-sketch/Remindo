@@ -672,6 +672,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::telecom.isInitialized) ReminderStore.scheduleAll(this)
+        if (::telecom.isInitialized) {
+            ReminderStore.scheduleAll(this)
+            AutomationStore.scheduleAll(this)
+        }
     }
 }
