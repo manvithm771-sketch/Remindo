@@ -39,7 +39,6 @@ class MainActivity : Activity() {
     private var dateButton: Button? = null
     private var timeButton: Button? = null
     private var repeatSpinner: Spinner? = null
-    private var editorLanguage = "kn"
     private var selectedTab = "reminder"
 
     private val ink = Color.rgb(25, 25, 29)
@@ -437,13 +436,9 @@ class MainActivity : Activity() {
             textSize = 16f
         }
         form.addView(detail, LinearLayout.LayoutParams(-1, dp(52)))
-        val language = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Kannada", "English"))
-        }
-        form.addView(language)
         AlertDialog.Builder(this)
             .setTitle(if (type == AutomationStore.TYPE_WEATHER) "Daily weather automation" else "Daily reminder")
-            .setMessage("Choose the city or reminder, language and daily time.")
+            .setMessage("Choose the city or reminder and daily time.")
             .setView(form)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose time", null)
@@ -455,7 +450,6 @@ class MainActivity : Activity() {
                             detail.error = if (type == AutomationStore.TYPE_WEATHER) "Enter a city" else "Enter a reminder"
                             return@setOnClickListener
                         }
-                        val lang = if (language.selectedItemPosition == 0) "kn" else "en"
                         TimePickerDialog(this, { _, hour, minute ->
                             val item = AutomationItem(
                                 id = UUID.randomUUID().toString(),
@@ -464,7 +458,7 @@ class MainActivity : Activity() {
                                 city = if (type == AutomationStore.TYPE_WEATHER) value else "",
                                 hour = hour,
                                 minute = minute,
-                                language = lang,
+                                language = "en",
                                 enabled = true
                             )
                             try {
@@ -505,7 +499,7 @@ class MainActivity : Activity() {
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             info.addView(text(item.title, 16f, ink, true))
             info.addView(text(SimpleDateFormat("EEE, d MMM  •  h:mm a", Locale.getDefault()).format(Date(item.timeMillis)), 12f, muted))
-            info.addView(text(" ${item.repeat}  •  ${if (item.language == "kn") "Kannada" else "English"}", 11f, teal))
+            info.addView(text(" ${item.repeat}", 11f, teal))
             top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             val toggle = Switch(this).apply {
                 isChecked = item.enabled
@@ -533,7 +527,6 @@ class MainActivity : Activity() {
         editorItem = item
         editorDate = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
         editorTime = Calendar.getInstance().apply { timeInMillis = item?.timeMillis ?: System.currentTimeMillis() }
-        editorLanguage = item?.language ?: currentLanguage()
         val content = page(
             if (item == null) "New reminder" else "Edit reminder",
             showBottom = false,
@@ -621,21 +614,13 @@ class MainActivity : Activity() {
         showReminders()
     }
 
-    private fun currentLanguage(): String =
-        getSharedPreferences("call_reminder_settings", MODE_PRIVATE).getString("language", "kn") ?: "kn"
-
-    private fun setLanguage(language: String) {
-        getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit().putString("language", language).apply()
-        getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
-            .putString(WeatherAlarmReceiver.KEY_LANGUAGE, language).apply()
-    }
+    private fun currentLanguage(): String = "en"
 
     private fun showSettings() {
         selectedTab = "settings"
         val content = page("Settings", "Manage your Call Reminder preferences.")
         val options = listOf(
             "Weather-call settings" to "City and daily 8:00 AM spoken report",
-            "Language" to "Kannada or English",
             "Voice" to "Choose an installed offline English voice",
             "Calling account setup" to "Enable reminder calls on this device",
             "Privacy & permissions" to "What this app can and cannot access",
@@ -648,10 +633,9 @@ class MainActivity : Activity() {
             c.setOnClickListener {
                 when (index) {
                     0 -> showWeatherSettings()
-                    1 -> showLanguageSettings()
-                    2 -> showVoiceSettings()
-                    3 -> showCallingSetup()
-                    4 -> showPrivacy()
+                    1 -> showVoiceSettings()
+                    2 -> showCallingSetup()
+                    3 -> showPrivacy()
                     else -> showAbout()
                 }
             }
@@ -676,12 +660,6 @@ class MainActivity : Activity() {
         c.addView(city, LinearLayout.LayoutParams(-1, dp(52)))
         addLabel(c, "DAILY CALL TIME")
         c.addView(text("8:00 AM every day", 16f, ink, true))
-        addLabel(c, "LANGUAGE")
-        val language = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("ಕನ್ನಡ (Kannada)", "English"))
-            setSelection(if (currentLanguage() == "kn") 0 else 1)
-        }
-        c.addView(language)
         addGap(c, 12)
         val enabledSwitch = Switch(this).apply {
             text = "Enable daily weather call"
@@ -697,8 +675,7 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
                 return@button
             }
-            val languageCode = if (language.selectedItemPosition == 0) "kn" else "en"
-            setLanguage(languageCode)
+            val languageCode = "en"
             prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, name)
                 .putString(WeatherAlarmReceiver.KEY_LANGUAGE, languageCode)
                 .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, enabledSwitch.isChecked).apply()
@@ -712,7 +689,7 @@ class MainActivity : Activity() {
             if (name.isBlank()) {
                 Toast.makeText(this, "Enter a city first.", Toast.LENGTH_SHORT).show()
             } else {
-                val languageCode = if (language.selectedItemPosition == 0) "kn" else "en"
+                val languageCode = "en"
                 prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, name).putString(WeatherAlarmReceiver.KEY_LANGUAGE, languageCode).apply()
                 WeatherAlarmReceiver.fetchAndCall(this, name, languageCode)
                 Toast.makeText(this, "Fetching weather. The call will arrive when ready.", Toast.LENGTH_LONG).show()
@@ -720,24 +697,6 @@ class MainActivity : Activity() {
         })
         addGap(content, 8)
         content.addView(text("Weather information is never displayed in the app. The app fetches it online and speaks it during the call.", 12f, muted))
-    }
-
-    private fun showLanguageSettings() {
-        val content = page("Language settings", "Choose the language used for spoken reminders and weather calls.")
-        val selected = currentLanguage()
-        listOf("kn" to "ಕನ್ನಡ  •  Kannada", "en" to "English").forEach { (code, label) ->
-            val c = card()
-            c.orientation = LinearLayout.HORIZONTAL
-            c.gravity = Gravity.CENTER_VERTICAL
-            c.addView(text(label, 16f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-            c.addView(text(if (selected == code) "✓ Selected" else "Select", 13f, teal, true))
-            c.setOnClickListener {
-                setLanguage(code)
-                showLanguageSettings()
-            }
-            content.addView(c)
-            addGap(content, 10)
-        }
     }
 
     private fun showVoiceSettings() {
