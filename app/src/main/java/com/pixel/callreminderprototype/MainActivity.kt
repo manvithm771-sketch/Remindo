@@ -54,8 +54,8 @@ class MainActivity : Activity() {
             "call_reminder_managed_account"
         )
         window.statusBarColor = canvas
-        window.navigationBarColor = white
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.navigationBarColor = Color.TRANSPARENT
+        hideSystemNavigationBar()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(canvas)
@@ -72,6 +72,21 @@ class MainActivity : Activity() {
                 registerAccount()
             }
         }
+    }
+
+    // Keep the app's own bottom tabs visible while hiding Android's
+    // system navigation buttons. A swipe up from the bottom edge reveals
+    // the system navigation bar temporarily (immersive-sticky behavior).
+    private fun hideSystemNavigationBar() {
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemNavigationBar()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
