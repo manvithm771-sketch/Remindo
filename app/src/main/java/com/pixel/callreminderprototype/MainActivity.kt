@@ -714,21 +714,24 @@ class MainActivity : Activity() {
     private fun showVoiceSettings() {
         val content = page(
             "Voice settings",
-            "Select an English voice already installed on this phone. Voice generation remains offline."
+            "Select an English voice already installed on this phone. Speech generation remains offline."
         )
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val selectedName = prefs.getString("english_voice_name", null)
-        val selectedLabel = text(selectedName ?: "Automatic device voice", 14f, ink, true)
+        val selectedLabel = text(
+            prefs.getString("english_voice_name", null) ?: "Automatic device voice",
+            14f, ink, true
+        )
         val c = card()
         addLabel(c, "CURRENT ENGLISH VOICE", 0)
         c.addView(selectedLabel)
         addGap(c, 12)
         c.addView(button("Choose installed voice", true) {
-            val engine = TextToSpeech(this) { status ->
+            lateinit var engine: TextToSpeech
+            engine = TextToSpeech(this) { status ->
                 runOnUiThread {
                     if (status != TextToSpeech.SUCCESS) {
                         Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
-                        engineShutdownLater()
+                        engine.shutdown()
                         return@runOnUiThread
                     }
                     val voices = engine.voices
@@ -741,34 +744,30 @@ class MainActivity : Activity() {
                         return@runOnUiThread
                     }
                     val labels = voices.map { it.name + "  (" + it.locale.toLanguageTag() + ")" }.toTypedArray()
-                    val current = voices.indexOfFirst { it.name == prefs.getString("english_voice_name", null) }
-                    AlertDialog.Builder(this)
+                    val current = voices.indexOfFirst {
+                        it.name == prefs.getString("english_voice_name", null)
+                    }
+                    val dialog = AlertDialog.Builder(this)
                         .setTitle("Offline English voice")
-                        .setSingleChoiceItems(labels, current) { dialog, which ->
+                        .setSingleChoiceItems(labels, current) { choiceDialog, which ->
                             val chosen = voices[which]
                             prefs.edit().putString("english_voice_name", chosen.name).apply()
                             selectedLabel.text = chosen.name
-                            engine.setLanguage(chosen.locale)
-                            engine.voice = chosen
-                            engine.speak("Hello boss. This is a voice test.", TextToSpeech.QUEUE_FLUSH, null, "voice-preview")
-                            dialog.dismiss()
+                            choiceDialog.dismiss()
                         }
-                        .setNegativeButton("Cancel") { _, _ -> engine.shutdown() }
-                        .setOnDismissListener { engine.shutdown() }
-                        .show()
+                        .setNegativeButton("Cancel", null)
+                        .create()
+                    dialog.setOnDismissListener { engine.shutdown() }
+                    dialog.show()
                 }
             }
         })
         addGap(c, 10)
         c.addView(text(
-            "This setting uses voices supplied by your phone's Text-to-speech engine. It does not install a new voice model and does not clone the Adam MP3.",
+            "This uses voices supplied by your phone's Text-to-speech engine. It does not download a new model or clone the Adam MP3.",
             12f, muted
         ))
         content.addView(c)
-    }
-
-    private fun engineShutdownLater() {
-        // No persistent speech engine is held by the settings screen.
     }
 
     private fun showCallingSetup() {
