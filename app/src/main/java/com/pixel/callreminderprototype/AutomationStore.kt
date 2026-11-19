@@ -51,7 +51,7 @@ object AutomationStore {
                         city = item.optString("city"),
                         hour = item.optInt("hour", 8).coerceIn(0, 23),
                         minute = item.optInt("minute", 0).coerceIn(0, 59),
-                        language = item.optString("language", "kn"),
+                        language = item.optString("language", "en"),
                         enabled = item.optBoolean("enabled", true)
                     )
                 )
