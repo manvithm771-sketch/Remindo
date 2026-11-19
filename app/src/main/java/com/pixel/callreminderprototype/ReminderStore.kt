@@ -14,7 +14,8 @@ data class ReminderItem(
     val timeMillis: Long,
     val language: String,
     val repeat: String,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val description: String = ""
 )
 
 object ReminderStore {
@@ -35,7 +36,8 @@ object ReminderStore {
                     o.optLong("timeMillis"),
                     o.optString("language", "kn"),
                     o.optString("repeat", "None"),
-                    o.optBoolean("enabled", true)
+                    o.optBoolean("enabled", true),
+                    o.optString("description", "")
                 ))
             }
         } catch (_: Exception) { }
@@ -52,6 +54,7 @@ object ReminderStore {
                 put("language", item.language)
                 put("repeat", item.repeat)
                 put("enabled", item.enabled)
+                put("description", item.description)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -93,6 +96,7 @@ object ReminderStore {
             putExtra("title", item.title)
             putExtra("language", item.language)
             putExtra("repeat", item.repeat)
+            putExtra("description", item.description)
         }
         val pending = PendingIntent.getBroadcast(
             context, item.id.hashCode(), intent,
