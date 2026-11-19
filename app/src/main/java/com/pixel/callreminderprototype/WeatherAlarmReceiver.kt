@@ -59,7 +59,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                         "call_reminder_managed_account"
                     )
                     val extras = android.os.Bundle().apply {
-                        putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Weather in $city")
+                        putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, "Weather")
                         putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
                         putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, report)
                     }
