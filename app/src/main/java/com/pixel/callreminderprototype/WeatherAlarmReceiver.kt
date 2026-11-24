@@ -125,6 +125,74 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             return "Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
         }
 
+        data class DetailedWeather(
+            val city: String,
+            val country: String,
+            val temperatureC: Int,
+            val feelsLikeC: Int,
+            val condition: String,
+            val highC: Int,
+            val lowC: Int,
+            val humidityPercent: Int,
+            val windKmh: Int,
+            val rainChancePercent: Int,
+            val sunrise: String,
+            val sunset: String
+        )
+
+        fun fetchDetailedWeather(city: String): DetailedWeather {
+            val trimmed = city.trim().ifBlank { "Bengaluru" }
+            val encodedCity = URLEncoder.encode(trimmed, "UTF-8")
+            val geo = getJson(
+                "https://geocoding-api.open-meteo.com/v1/search?name=$encodedCity&count=1&language=en&format=json"
+            )
+            val results = geo.optJSONArray("results")
+                ?: throw IllegalArgumentException("City not found. Check the spelling.")
+            if (results.length() == 0) throw IllegalArgumentException("City not found. Check the spelling.")
+            val place = results.getJSONObject(0)
+            val latitude = place.getDouble("latitude")
+            val longitude = place.getDouble("longitude")
+            val resolvedCity = place.optString("name", trimmed)
+            val country = place.optString("country", "")
+
+            val forecast = getJson(
+                "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
+                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+                    "&timezone=auto&forecast_days=1"
+            )
+            val current = forecast.getJSONObject("current")
+            val daily = forecast.getJSONObject("daily")
+            val high = kotlin.math.round(daily.getJSONArray("temperature_2m_max").optDouble(0)).toInt()
+            val low = kotlin.math.round(daily.getJSONArray("temperature_2m_min").optDouble(0)).toInt()
+            val rain = daily.getJSONArray("precipitation_probability_max").optInt(0)
+            val sunrise = daily.getJSONArray("sunrise").optString(0).takeLast(5).ifBlank { "--:--" }
+            val sunset = daily.getJSONArray("sunset").optString(0).takeLast(5).ifBlank { "--:--" }
+            val temp = kotlin.math.round(current.getDouble("temperature_2m")).toInt()
+            val feels = kotlin.math.round(current.getDouble("apparent_temperature")).toInt()
+            val humidity = current.getInt("relative_humidity_2m")
+            val wind = kotlin.math.round(current.getDouble("wind_speed_10m")).toInt()
+            val rawCond = conditionText(current.getInt("weather_code"))
+            val titleCond = rawCond.split(" ").joinToString(" ") { w ->
+                w.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase() else ch.toString() }
+            }
+
+            return DetailedWeather(
+                city = resolvedCity,
+                country = country,
+                temperatureC = temp,
+                feelsLikeC = feels,
+                condition = titleCond,
+                highC = high,
+                lowC = low,
+                humidityPercent = humidity,
+                windKmh = wind,
+                rainChancePercent = rain,
+                sunrise = sunrise,
+                sunset = sunset
+            )
+        }
+
         private fun conditionText(code: Int): String = when (code) {
             0 -> "clear skies"
             1 -> "mainly clear"

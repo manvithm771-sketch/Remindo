@@ -1,0 +1,5 @@
+{
+  "name": "ReminDO - Call Reminder",
+  "description": "Creates local reminder calls and user-requested weather briefings for a manually selected city. Weather data is fetched online and spoken aloud when the reminder call is answered.",
+  "requestFramePermissions": ["camera"]
+}

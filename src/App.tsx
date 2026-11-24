@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useState } from "react";
+import type {
+  ActiveScreen,
+  AutomationItem,
+  IncomingCallPayload,
+  ReminderItem,
+  TabId,
+  VoiceSettings,
+  WeatherSettings,
+} from "./types/reminder";
+import {
+  AutomationStore,
+  ReminderStore,
+  VoiceSettingsStore,
+  WeatherSettingsStore,
+} from "./services/storage";
+import { useCallScheduler } from "./hooks/useCallScheduler";
+import { BottomNav } from "./components/BottomNav";
+import { ReminderHomeView } from "./components/ReminderHomeView";
+import { RemindersListView } from "./components/RemindersListView";
+import { ReminderDetailView } from "./components/ReminderDetailView";
+import { ReminderEditorView } from "./components/ReminderEditorView";
+import { AutomationView } from "./components/AutomationView";
+import { AutomationEditorView } from "./components/AutomationEditorView";
+import { AutomationItemEditorView } from "./components/AutomationItemEditorView";
+import { WeatherReportView } from "./components/WeatherReportView";
+import { SettingsView } from "./components/SettingsView";
+import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
+
+function resolveTab(screen: ActiveScreen): TabId {
+  if (
+    screen.kind === "home" ||
+    screen.kind === "reminders" ||
+    screen.kind === "detail" ||
+    screen.kind === "editor"
+  ) {
+    return "reminder";
+  }
+  if (
+    screen.kind === "automation" ||
+    screen.kind === "weather-report" ||
+    screen.kind === "automation-editor" ||
+    screen.kind === "automation-item-editor"
+  ) {
+    return "automation";
+  }
+  return "settings";
+}
+
+export function App() {
+  const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
+  const [reminders, setReminders] = useState<ReminderItem[]>(() =>
+    ReminderStore.all()
+  );
+  const [automations, setAutomations] = useState<AutomationItem[]>(() =>
+    AutomationStore.all()
+  );
+  const [weatherSettings, setWeatherSettings] = useState<WeatherSettings>(() =>
+    WeatherSettingsStore.get()
+  );
+  const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(() =>
+    VoiceSettingsStore.get()
+  );
+  const [activeCall, setActiveCall] = useState<IncomingCallPayload | null>(
+    null
+  );
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const handleUpdateReminders = useCallback(
+    (updater: (prev: ReminderItem[]) => ReminderItem[]) => {
+      setReminders((prev) => {
+        const next = updater(prev);
+        ReminderStore.saveAll(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleTriggerCall = useCallback((payload: IncomingCallPayload) => {
+    setActiveCall(payload);
+  }, []);
+
+  useCallScheduler({
+    reminders,
+    automations,
+    weatherSettings,
+    onUpdateReminders: handleUpdateReminders,
+    onTriggerCall: handleTriggerCall,
+  });
+
+  const selectedTab = resolveTab(screen);
+  const showBottomNav =
+    screen.kind !== "editor" &&
+    screen.kind !== "detail" &&
+    screen.kind !== "weather-report" &&
+    screen.kind !== "automation-editor" &&
+    screen.kind !== "automation-item-editor";
+
+  const handleSelectTab = (tab: TabId) => {
+    if (tab === "reminder") setScreen({ kind: "home" });
+    else if (tab === "automation") setScreen({ kind: "automation" });
+    else setScreen({ kind: "settings" });
+  };
+
+  return (
+    <div
+      className={`min-h-screen ${
+        selectedTab === "reminder"
+          ? "bg-[#FADFB6] text-[#19191D]"
+          : selectedTab === "automation"
+            ? "bg-[#FADFB6] text-[#19191D]"
+            : "bg-[#0F0F10] text-[#F2F2F5]"
+      }`}
+    >
+      {screen.kind === "home" && (
+        <ReminderHomeView
+          reminders={reminders}
+          onAddReminder={() => setScreen({ kind: "editor", item: null })}
+          onSelectReminder={(item, index) =>
+            setScreen({ kind: "detail", item, index })
+          }
+        />
+      )}
+
+      {screen.kind === "detail" && (
+        <ReminderDetailView
+          item={reminders.find((r) => r.id === screen.item.id) ?? screen.item}
+          index={screen.index}
+          onBack={() => setScreen({ kind: "home" })}
+          onEdit={(item) => setScreen({ kind: "editor", item })}
+          onDelete={(id) => {
+            setReminders(ReminderStore.delete(id));
+            showToast("Reminder deleted.");
+            setScreen({ kind: "home" });
+          }}
+        />
+      )}
+
+      {screen.kind === "reminders" && (
+        <RemindersListView
+          reminders={reminders}
+          onBack={() => setScreen({ kind: "home" })}
+          onCreate={() => setScreen({ kind: "editor", item: null })}
+          onEdit={(item) => setScreen({ kind: "editor", item })}
+          onToggleEnabled={(id, enabled) => {
+            setReminders(ReminderStore.setEnabled(id, enabled));
+          }}
+          onDelete={(id) => {
+            setReminders(ReminderStore.delete(id));
+          }}
+        />
+      )}
+
+      {screen.kind === "editor" && (
+        <ReminderEditorView
+          item={screen.item}
+          onBack={() => setScreen({ kind: "home" })}
+          onSave={(item) => {
+            setReminders(ReminderStore.save(item));
+            showToast(screen.item ? "Reminder saved." : "Reminder added.");
+            setScreen({ kind: "home" });
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {screen.kind === "automation" && (
+        <AutomationView
+          defaultCity={weatherSettings.city}
+          onOpenSetup={(presetKind) =>
+            setScreen({ kind: "automation-editor", presetKind })
+          }
+          onOpenWeather={() => setScreen({ kind: "weather-report" })}
+        />
+      )}
+
+      {screen.kind === "weather-report" && (
+        <WeatherReportView
+          weatherSettings={weatherSettings}
+          onBack={() => setScreen({ kind: "automation" })}
+          onSaveWeather={(next) => {
+            WeatherSettingsStore.save(next);
+            setWeatherSettings(next);
+          }}
+          onTriggerCall={handleTriggerCall}
+          onToast={showToast}
+        />
+      )}
+
+      {screen.kind === "automation-editor" && (
+        <AutomationEditorView
+          presetKind={screen.presetKind}
+          automations={automations}
+          onBack={() => setScreen({ kind: "automation" })}
+          onAddItem={() =>
+            setScreen({
+              kind: "automation-item-editor",
+              presetKind: screen.presetKind,
+              item: null,
+            })
+          }
+          onEditItem={(item) =>
+            setScreen({
+              kind: "automation-item-editor",
+              presetKind: screen.presetKind,
+              item,
+            })
+          }
+        />
+      )}
+
+      {screen.kind === "automation-item-editor" && (
+        <AutomationItemEditorView
+          presetKind={screen.presetKind}
+          item={screen.item}
+          onBack={() =>
+            setScreen({
+              kind: "automation-editor",
+              presetKind: screen.presetKind,
+            })
+          }
+          onSave={(item) => {
+            setAutomations(AutomationStore.save(item));
+            showToast("Daily automation saved.");
+            setScreen({
+              kind: "automation-editor",
+              presetKind: screen.presetKind,
+            });
+          }}
+          onDelete={(id) => {
+            setAutomations(AutomationStore.delete(id));
+            setScreen({
+              kind: "automation-editor",
+              presetKind: screen.presetKind,
+            });
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {(screen.kind === "settings" ||
+        screen.kind === "general-settings" ||
+        screen.kind === "weather-settings" ||
+        screen.kind === "voice-settings" ||
+        screen.kind === "calling-setup" ||
+        screen.kind === "privacy" ||
+        screen.kind === "about") && (
+        <SettingsView
+          screen={screen}
+          weatherSettings={weatherSettings}
+          voiceSettings={voiceSettings}
+          onNavigate={setScreen}
+          onSaveWeather={(next) => {
+            WeatherSettingsStore.save(next);
+            setWeatherSettings(next);
+          }}
+          onSaveVoice={(next) => {
+            VoiceSettingsStore.save(next);
+            setVoiceSettings(next);
+          }}
+          onTriggerCall={handleTriggerCall}
+          onToast={showToast}
+        />
+      )}
+
+      {showBottomNav && (
+        <BottomNav selectedTab={selectedTab} onSelectTab={handleSelectTab} />
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[#19191D] px-4 py-2.5 text-sm font-medium text-white shadow-md"
+        >
+          {toast}
+        </div>
+      )}
+
+      {activeCall && (
+        <IncomingCallOverlay
+          call={activeCall}
+          onClose={() => setActiveCall(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

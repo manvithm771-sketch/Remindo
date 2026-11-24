@@ -25,7 +25,10 @@ data class AutomationItem(
     val hour: Int,
     val minute: Int,
     val language: String,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val category: String = "auto",
+    val subtitle: String = "",
+    val days: List<Int> = emptyList()
 )
 
 object AutomationStore {
@@ -43,6 +46,16 @@ object AutomationStore {
             val array = JSONArray(raw)
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
+                val parsedDays = mutableListOf<Int>()
+                val daysArray = item.optJSONArray("days")
+                if (daysArray != null) {
+                    for (i in 0 until daysArray.length()) {
+                        val d = daysArray.optInt(i, -1)
+                        if (d in 0..6 && !parsedDays.contains(d)) {
+                            parsedDays.add(d)
+                        }
+                    }
+                }
                 result.add(
                     AutomationItem(
                         id = item.optString("id"),
@@ -52,7 +65,10 @@ object AutomationStore {
                         hour = item.optInt("hour", 8).coerceIn(0, 23),
                         minute = item.optInt("minute", 0).coerceIn(0, 59),
                         language = item.optString("language", "en"),
-                        enabled = item.optBoolean("enabled", true)
+                        enabled = item.optBoolean("enabled", true),
+                        category = item.optString("category", "auto"),
+                        subtitle = item.optString("subtitle", ""),
+                        days = parsedDays
                     )
                 )
             }
@@ -123,12 +139,30 @@ object AutomationStore {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
+            if (item.days.isNotEmpty() && item.days.size < 7) {
+                var guard = 0
+                while (!item.days.contains(get(Calendar.DAY_OF_WEEK) - 1) && guard < 7) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                    guard++
+                }
+            }
         }
         alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             next.timeInMillis,
             pending
         )
+    }
+
+    fun formatDaysLabel(days: List<Int>): String {
+        val unique = days.filter { it in 0..6 }.distinct()
+        if (unique.isEmpty() || unique.size >= 7) return "Every day"
+        val dayOrder = listOf(1, 2, 3, 4, 5, 6, 0)
+        val ordered = dayOrder.filter { unique.contains(it) }
+        if (ordered == listOf(1, 2, 3, 4, 5)) return "Weekdays"
+        if (ordered == listOf(6, 0)) return "Weekends"
+        val shortNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        return ordered.joinToString(", ") { shortNames[it] }
     }
 
     fun cancel(context: Context, id: String) {
@@ -157,6 +191,11 @@ object AutomationStore {
                     put("minute", item.minute)
                     put("language", item.language)
                     put("enabled", item.enabled)
+                    put("category", item.category)
+                    put("subtitle", item.subtitle)
+                    if (item.days.isNotEmpty()) {
+                        put("days", JSONArray(item.days))
+                    }
                 }
             )
         }

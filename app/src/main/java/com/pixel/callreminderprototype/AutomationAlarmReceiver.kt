@@ -7,6 +7,7 @@ import android.content.Intent
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
+import java.util.Calendar
 
 /**
  * Runs one daily automation at its configured local time.
@@ -28,9 +29,14 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
         val item = AutomationStore.all(context).firstOrNull { it.id == id } ?: return
         if (!item.enabled) return
 
-        // Schedule tomorrow's occurrence first so one failed action does not
+        // Schedule next occurrence first so one failed action does not
         // silently stop the user's recurring automation.
         AutomationStore.schedule(context, item)
+
+        if (item.days.isNotEmpty() && item.days.size < 7) {
+            val todayIdx = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1
+            if (!item.days.contains(todayIdx)) return
+        }
 
         when (item.type) {
             AutomationStore.TYPE_REMINDER -> deliverReminder(context, item)
