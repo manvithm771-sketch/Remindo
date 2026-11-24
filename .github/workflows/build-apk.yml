@@ -14,7 +14,7 @@ on:
       - "app/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -46,10 +46,17 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Remindo-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="remindo-debug-latest"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Updating existing Remindo debug release"
+          else
+            gh release create "$TAG" --title "Remindo Debug APK" --notes "Latest debug APK built from the main branch." --prerelease --target "$GITHUB_SHA"
+          fi
+
+          gh release upload "$TAG" "$APK" --clobber
