@@ -153,11 +153,11 @@ class MainActivity : Activity() {
 
     private fun showVoicePicker() {
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val engine = TextToSpeech(this) { status ->
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(this) { status ->
             runOnUiThread {
                 if (status != TextToSpeech.SUCCESS) {
                     Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
-                    engineShutdownFallback()
                     return@runOnUiThread
                 }
                 val voices = engine.voices
@@ -221,10 +221,6 @@ class MainActivity : Activity() {
                 dialog.show()
             }
         }
-    }
-
-    private fun engineShutdownFallback() {
-        // TextToSpeech initialization failure is already reported to the user.
     }
 
     private fun registerAccount(openSettings: Boolean) {
