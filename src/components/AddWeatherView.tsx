@@ -1,0 +1,247 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronLeft, Trash2 } from "lucide-react";
+import { playWheelTickSound, warmUpAudio } from "../services/soundEffects";
+import type { AutomationItem } from "../types/reminder";
+import { TimePickerField } from "./TimePickerField";
+
+interface AddWeatherViewProps {
+  defaultCity: string;
+  item?: AutomationItem | null;
+  onBack: () => void;
+  onSave: (item: AutomationItem, resolvedCity: string) => void;
+  onDelete?: (id: string) => void;
+  onToast: (message: string) => void;
+}
+
+function generateId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function AddWeatherView({
+  defaultCity,
+  item,
+  onBack,
+  onSave,
+  onDelete,
+  onToast,
+}: AddWeatherViewProps) {
+  const [selectedHour, setSelectedHour] = useState(item?.hour ?? 8);
+  const [selectedMinute, setSelectedMinute] = useState(item?.minute ?? 0);
+
+  const sliderTrackRef = useRef<HTMLDivElement | null>(null);
+  const startClientXRef = useRef(0);
+  const startDragXRef = useRef(0);
+  const completionTimerRef = useRef<number | null>(null);
+  const [dragX, setDragX] = useState(0);
+  const [dragProgress, setDragProgress] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [slideStatus, setSlideStatus] = useState<"idle" | "waiting" | "added">(
+    "idle"
+  );
+
+  const KNOB_SIZE = 48;
+  const TRACK_PAD = 5;
+
+  useEffect(() => {
+    return () => {
+      if (completionTimerRef.current !== null) {
+        window.clearTimeout(completionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const commitWeather = () => {
+    const resolvedCity =
+      item?.city?.trim() || defaultCity.trim() || "Bengaluru";
+    onSave(
+      {
+        id: item?.id ?? generateId(),
+        type: "WEATHER",
+        title: `Weather - ${resolvedCity}`,
+        city: resolvedCity,
+        hour: selectedHour,
+        minute: selectedMinute,
+        days: undefined,
+        language: "en",
+        enabled: true,
+      },
+      resolvedCity
+    );
+  };
+
+  const getMaxDragX = (): number => {
+    const width = sliderTrackRef.current?.clientWidth ?? 0;
+    return Math.max(0, width - KNOB_SIZE - TRACK_PAD * 2);
+  };
+
+  const triggerSlideComplete = (maxDragX: number) => {
+    setIsDragging(false);
+    setDragX(maxDragX);
+    setDragProgress(1);
+    setSlideStatus("waiting");
+    playWheelTickSound("up");
+    completionTimerRef.current = window.setTimeout(() => {
+      setSlideStatus("added");
+      commitWeather();
+    }, 1000);
+  };
+
+  const handleKnobPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (slideStatus !== "idle") return;
+    warmUpAudio();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    startClientXRef.current = e.clientX;
+    startDragXRef.current = dragX;
+    setIsDragging(true);
+  };
+
+  const handleKnobPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || slideStatus !== "idle") return;
+    const maxDragX = getMaxDragX();
+    if (maxDragX <= 0) return;
+    const delta = e.clientX - startClientXRef.current;
+    const nextX = Math.max(0, Math.min(maxDragX, startDragXRef.current + delta));
+    setDragX(nextX);
+    setDragProgress(nextX / maxDragX);
+    if (nextX >= maxDragX - 4) {
+      triggerSlideComplete(maxDragX);
+    }
+  };
+
+  const handleKnobPointerEnd = () => {
+    if (!isDragging || slideStatus !== "idle") return;
+    const maxDragX = getMaxDragX();
+    if (maxDragX > 0 && dragX >= maxDragX * 0.85) {
+      triggerSlideComplete(maxDragX);
+    } else {
+      setIsDragging(false);
+      setDragX(0);
+      setDragProgress(0);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+  };
+
+  const actionLabel = item ? "Edit Weather" : "Add Weather";
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#FADFB6]">
+      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-5 pt-6 pb-3 md:px-8">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="flex h-11 w-11 items-center justify-center rounded-xl text-black transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+        >
+          <ChevronLeft className="h-7 w-7" />
+        </button>
+        <h1 className="text-[27px] font-bold tracking-tight text-black">
+          {item ? "Edit Weather" : "Add Weather"}
+        </h1>
+        {item && onDelete && (
+          <button
+            type="button"
+            onClick={() => {
+              onDelete(item.id);
+              onToast("Weather schedule deleted.");
+            }}
+            aria-label="Delete weather schedule"
+            className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl text-red-600 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            <Trash2 className="h-5 w-5" />
+          </button>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-3 pb-10 md:px-8">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <TimePickerField
+            label="Daily Weather Time"
+            hour24={selectedHour}
+            minute={selectedMinute}
+            onChange={(nextH, nextM) => {
+              setSelectedHour(nextH);
+              setSelectedMinute(nextM);
+            }}
+          />
+
+          <div
+            ref={sliderTrackRef}
+            aria-label={`Swipe to ${actionLabel}`}
+            className="relative flex h-[58px] w-full select-none items-center justify-center overflow-hidden rounded-[28px] bg-[#F97316] shadow-sm"
+          >
+            <span
+              className="pointer-events-none text-[15px] font-semibold text-white transition-opacity duration-150"
+              style={{
+                opacity:
+                  slideStatus === "idle"
+                    ? Math.max(0.2, 1 - dragProgress * 1.35)
+                    : 1,
+              }}
+            >
+              {slideStatus === "idle"
+                ? actionLabel
+                : slideStatus === "waiting"
+                  ? item
+                    ? "Updating..."
+                    : "Adding..."
+                  : item
+                    ? "Weather updated"
+                    : "Weather added"}
+            </span>
+
+            <div
+              role="slider"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={
+                slideStatus === "idle" ? Math.round(dragProgress * 100) : 100
+              }
+              aria-label={`Swipe right to ${actionLabel}`}
+              tabIndex={0}
+              onPointerDown={handleKnobPointerDown}
+              onPointerMove={handleKnobPointerMove}
+              onPointerUp={handleKnobPointerEnd}
+              onPointerCancel={handleKnobPointerEnd}
+              onKeyDown={(e) => {
+                if (
+                  (e.key === "Enter" || e.key === " ") &&
+                  slideStatus === "idle"
+                ) {
+                  e.preventDefault();
+                  triggerSlideComplete(getMaxDragX());
+                }
+              }}
+              style={{
+                transform:
+                  slideStatus === "idle"
+                    ? `translateX(${dragX}px)`
+                    : undefined,
+              }}
+              className={`absolute top-[5px] flex h-[48px] w-[48px] touch-none items-center justify-center rounded-full bg-white text-[#F97316] shadow-md ${
+                slideStatus === "idle"
+                  ? "left-[5px] cursor-grab active:cursor-grabbing"
+                  : "right-[5px]"
+              } ${
+                !isDragging && slideStatus === "idle"
+                  ? "transition-transform duration-200 ease-out"
+                  : ""
+              }`}
+            >
+              {slideStatus === "idle" ? (
+                <ArrowRight className="h-5 w-5 stroke-[2.5]" />
+              ) : (
+                <Check className="h-5 w-5 stroke-[2.75]" />
+              )}
+            </div>
+          </div>
+        </form>
+      </main>
+    </div>
+  );
+}

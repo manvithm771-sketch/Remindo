@@ -11,12 +11,12 @@ interface ReminderDetailViewProps {
 }
 
 function formatDate(timeMillis: number): string {
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(timeMillis));
+  const d = new Date(timeMillis);
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(d);
+  const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(d);
+  const day = d.getDate();
+  const year = d.getFullYear();
+  return `${weekday}, ${month} ${day} ${year}`;
 }
 
 function formatTime(timeMillis: number): string {

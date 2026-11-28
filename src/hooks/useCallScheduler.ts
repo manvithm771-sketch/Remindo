@@ -120,7 +120,7 @@ export function useCallScheduler({
             triggerCall({
               id: auto.id,
               title: auto.title,
-              spokenMessage: auto.title,
+              spokenMessage: auto.subtitle?.trim() || auto.title,
               source: "automation",
             });
           } else if (auto.type === "WEATHER" && auto.city.trim()) {

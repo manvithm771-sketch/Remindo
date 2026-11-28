@@ -54,7 +54,6 @@ class MainActivity : Activity() {
     private var titleInput: EditText? = null
     private var descriptionInput: EditText? = null
     private var dateButton: Button? = null
-    private var timeButton: Button? = null
     private var repeatSpinner: Spinner? = null
     private var selectedTab = "reminder"
 
@@ -646,18 +645,31 @@ class MainActivity : Activity() {
         addLabel(detailCard, "CALL MESSAGE", 0)
         detailCard.addView(text(current.description.ifBlank { "No description added." }, 15.5f, ink))
 
-        addLabel(detailCard, "DATE")
-        detailCard.addView(
+        val dateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val dateCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        addLabel(dateCol, "DATE", 0)
+        dateCol.addView(
             text(
-                SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(current.timeMillis)),
+                SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault()).format(Date(current.timeMillis)),
                 15f,
                 ink,
                 true
             )
         )
+        dateRow.addView(dateCol, LinearLayout.LayoutParams(0, -2, 1f))
 
-        addLabel(detailCard, "TIME")
-        detailCard.addView(text(shortTime, 15f, ink, true))
+        val timeCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        addLabel(timeCol, "TIME", 0)
+        timeCol.addView(text(shortTime, 15f, ink, true))
+        dateRow.addView(timeCol, LinearLayout.LayoutParams(0, -2, 1f))
+
+        detailCard.addView(dateRow)
 
         content.addView(detailCard)
         addGap(content, 16)
@@ -915,14 +927,28 @@ class MainActivity : Activity() {
             return c
         }
 
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
         val medCard = buildActionCard(
             "Tablets Reminder",
             R.drawable.auto_tablets_only,
             "Set once your Tablet Reminder,\nIts auto Remind you every day",
             "tablets"
         )
+        leftCol.addView(medCard, LinearLayout.LayoutParams(-1, 0, 1f))
+        addGap(leftCol, 10)
+        val remindoTag = TextView(this).apply {
+            text = "ReminDO"
+            textSize = 26f
+            setTextColor(Color.rgb(59, 26, 8))
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setShadowLayer(2f, 0f, 1.5f, Color.argb(120, 255, 245, 228))
+            gravity = Gravity.CENTER
+        }
+        leftCol.addView(remindoTag, LinearLayout.LayoutParams(-1, dp(68)))
         val medLp = LinearLayout.LayoutParams(0, -1, 1f).apply { rightMargin = dp(6) }
-        dualRow.addView(medCard, medLp)
+        dualRow.addView(leftCol, medLp)
 
         val rightCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1203,17 +1229,11 @@ class MainActivity : Activity() {
         body.addView(cityEdit, LinearLayout.LayoutParams(-1, dp(48)))
         addGap(body, 14)
 
-        // Main Weather Card
-        val weatherCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = boxBg(24)
-            elevation = dp(2).toFloat()
-        }
-
+        // Unboxed Hero Row (Cloud/Sun icon + Temp + Feels like)
         val heroRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         val weatherHeroImg = ImageView(this).apply {
             setImageResource(R.drawable.auto_weather_sun_cloud)
@@ -1227,65 +1247,277 @@ class MainActivity : Activity() {
         heroTempCol.addView(bigTemp)
         heroTempCol.addView(feelsLine)
         heroRow.addView(heroTempCol, LinearLayout.LayoutParams(0, -2, 1f))
-        weatherCard.addView(heroRow)
-        addGap(weatherCard, 14)
+        body.addView(heroRow)
+        addGap(body, 14)
 
-        fun metricTile(label: String): Pair<LinearLayout, TextView> {
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                background = rounded(mintTile, 16)
+        // Active Swipeable Hourly Weather Box (same style & colour)
+        val boxTopColor = Color.rgb(74, 107, 85)
+        val boxMidColor = Color.rgb(78, 111, 90)
+        val boxBotColor = Color.rgb(82, 115, 94)
+
+        val hourlyBox = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(boxTopColor, boxMidColor, boxBotColor)
+            ).apply {
+                cornerRadius = dp(22).toFloat()
             }
-            box.addView(text(label, 11f, mintMuted, true))
-            addGap(box, 3)
-            val valView = text("--", 15f, mintInk, true)
-            box.addView(valView)
-            return box to valView
+            elevation = dp(4).toFloat()
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+                }
+            }
         }
 
-        val gridRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val (rainTile, rainVal) = metricTile("Rain")
-        val (humTile, humVal) = metricTile("Humidity")
-        val (windTile, windVal) = metricTile("Wind")
-        gridRow1.addView(rainTile, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        gridRow1.addView(humTile, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        gridRow1.addView(windTile, LinearLayout.LayoutParams(0, -2, 1f))
-        weatherCard.addView(gridRow1)
-        addGap(weatherCard, 10)
+        // Top grassy meadow strip from uploaded weather box
+        val rawBannerBmp = BitmapFactory.decodeResource(resources, R.drawable.weather_forecast_banner)
+        val meadowTopStrip = object : View(this) {
+            private val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            private val fadePaint = Paint()
+            private var lastH = 0
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (rawBannerBmp != null && width > 0 && height > 0) {
+                    val cropH = (rawBannerBmp.height * 0.14f).toInt().coerceAtLeast(1)
+                    val src = Rect(0, 0, rawBannerBmp.width, cropH)
+                    val dst = Rect(0, 0, width, height)
+                    canvas.drawBitmap(rawBannerBmp, src, dst, imgPaint)
+                }
+                if (lastH != height) {
+                    lastH = height
+                    fadePaint.shader = LinearGradient(
+                        0f, 0f, 0f, height.toFloat(),
+                        intArrayOf(Color.TRANSPARENT, Color.argb(115, 74, 107, 85), boxTopColor, boxTopColor),
+                        floatArrayOf(0f, 0.5f, 0.82f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadePaint)
+            }
+        }
+        hourlyBox.addView(meadowTopStrip, FrameLayout.LayoutParams(-1, dp(30), Gravity.TOP))
 
-        val sunRow = LinearLayout(this).apply {
+        val hourlyInner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(24), 0, dp(14))
+        }
+        val hourlySummaryView = text("Loading hourly forecast...", 15.5f, Color.WHITE, true).apply {
+            setPadding(dp(20), 0, dp(20), dp(12))
+        }
+        hourlyInner.addView(hourlySummaryView)
+
+        val dividerLine = View(this).apply {
+            setBackgroundColor(Color.argb(105, 255, 255, 255))
+        }
+        hourlyInner.addView(dividerLine, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            leftMargin = dp(20)
+            rightMargin = dp(20)
+        })
+
+        val hourlyScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_ALWAYS
+            setPadding(dp(12), dp(14), dp(12), 0)
+            clipToPadding = false
+        }
+        val hourlyRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(mintTile, 16)
+            gravity = Gravity.TOP
         }
-        val sunriseView = text("Sunrise --:--", 12.5f, mintInk, true)
-        val sunsetView = text("Sunset --:--", 12.5f, mintInk, true).apply { gravity = Gravity.END }
-        sunRow.addView(sunriseView, LinearLayout.LayoutParams(0, -2, 1f))
-        sunRow.addView(sunsetView, LinearLayout.LayoutParams(0, -2, 1f))
-        weatherCard.addView(sunRow)
-        body.addView(weatherCard)
+        hourlyScroll.addView(hourlyRow, FrameLayout.LayoutParams(-2, -2))
+        hourlyInner.addView(hourlyScroll, LinearLayout.LayoutParams(-1, -2))
+        hourlyBox.addView(hourlyInner, FrameLayout.LayoutParams(-1, -2))
 
-        body.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-        addGap(body, 18)
+        fun createHourlyIconView(slot: WeatherAlarmReceiver.Companion.HourlyWeatherSlot): View =
+            object : View(this@MainActivity) {
+                private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(canvas: Canvas) {
+                    super.onDraw(canvas)
+                    val s = minOf(width, height) / 36f
+                    canvas.save()
+                    canvas.scale(s, s)
+
+                    fun drawCloud(cx: Float, cy: Float, scale: Float, color: Int) {
+                        p.style = Paint.Style.FILL
+                        p.color = color
+                        canvas.save()
+                        canvas.translate(cx, cy)
+                        canvas.scale(scale, scale)
+                        canvas.drawRoundRect(RectF(-10f, -2f, 10f, 6f), 4f, 4f, p)
+                        canvas.drawCircle(-4.5f, -2.5f, 4.8f, p)
+                        canvas.drawCircle(1.5f, -4.5f, 5.8f, p)
+                        canvas.drawCircle(6.5f, -1.5f, 4.0f, p)
+                        canvas.restore()
+                    }
+
+                    when (slot.kind) {
+                        "sunrise" -> {
+                            p.style = Paint.Style.FILL
+                            p.color = Color.rgb(245, 158, 108)
+                            canvas.drawArc(RectF(9.5f, 14f, 26.5f, 31f), 180f, 180f, true, p)
+                            p.style = Paint.Style.STROKE
+                            p.color = Color.WHITE
+                            p.strokeWidth = 2.4f
+                            p.strokeCap = Paint.Cap.ROUND
+                            p.strokeJoin = Paint.Join.ROUND
+                            val path = Path().apply {
+                                moveTo(5f, 23f)
+                                lineTo(14.5f, 23f)
+                                lineTo(18f, 19.5f)
+                                lineTo(21.5f, 23f)
+                                lineTo(31f, 23f)
+                            }
+                            canvas.drawPath(path, p)
+                        }
+                        "sunset" -> {
+                            p.style = Paint.Style.FILL
+                            p.color = Color.rgb(238, 123, 123)
+                            canvas.drawArc(RectF(9.5f, 13.5f, 26.5f, 30.5f), 180f, 180f, true, p)
+                            p.style = Paint.Style.STROKE
+                            p.color = Color.WHITE
+                            p.strokeWidth = 2.4f
+                            p.strokeCap = Paint.Cap.ROUND
+                            p.strokeJoin = Paint.Join.ROUND
+                            val path = Path().apply {
+                                moveTo(5f, 22.5f)
+                                lineTo(14.5f, 22.5f)
+                                lineTo(18f, 26f)
+                                lineTo(21.5f, 22.5f)
+                                lineTo(31f, 22.5f)
+                            }
+                            canvas.drawPath(path, p)
+                        }
+                        else -> {
+                            val c = slot.weatherCode
+                            when {
+                                c >= 95 -> {
+                                    drawCloud(19f, 15f, 0.85f, Color.rgb(98, 104, 110))
+                                    drawCloud(17f, 16.5f, 0.9f, Color.rgb(120, 127, 133))
+                                    p.style = Paint.Style.FILL
+                                    p.color = Color.rgb(255, 225, 53)
+                                    val bolt = Path().apply {
+                                        moveTo(18f, 16.5f)
+                                        lineTo(13.8f, 24f)
+                                        lineTo(17.5f, 24f)
+                                        lineTo(15.8f, 30.5f)
+                                        lineTo(22f, 21.5f)
+                                        lineTo(18.2f, 21.5f)
+                                        close()
+                                    }
+                                    canvas.drawPath(bolt, p)
+                                    p.style = Paint.Style.STROKE
+                                    p.color = Color.rgb(217, 239, 255)
+                                    p.strokeWidth = 1.8f
+                                    p.strokeCap = Paint.Cap.ROUND
+                                    canvas.drawLine(12.5f, 26f, 11f, 29.5f, p)
+                                    canvas.drawLine(22.8f, 25.5f, 21.3f, 29f, p)
+                                    canvas.drawLine(26.2f, 24.5f, 24.8f, 27.8f, p)
+                                }
+                                c in 51..67 || c in 80..82 -> {
+                                    drawCloud(18f, 16f, 0.92f, Color.rgb(220, 230, 225))
+                                    p.style = Paint.Style.STROKE
+                                    p.color = Color.rgb(125, 211, 252)
+                                    p.strokeWidth = 2f
+                                    p.strokeCap = Paint.Cap.ROUND
+                                    canvas.drawLine(13f, 24.5f, 11.2f, 29.2f, p)
+                                    canvas.drawLine(18.5f, 24.5f, 16.7f, 29.2f, p)
+                                    canvas.drawLine(24f, 24.5f, 22.2f, 29.2f, p)
+                                }
+                                c in 71..77 -> {
+                                    drawCloud(18f, 16f, 0.92f, Color.WHITE)
+                                    p.style = Paint.Style.FILL
+                                    p.color = Color.rgb(224, 242, 254)
+                                    canvas.drawCircle(13f, 26.5f, 1.6f, p)
+                                    canvas.drawCircle(18.5f, 28f, 1.6f, p)
+                                    canvas.drawCircle(23.5f, 26.2f, 1.6f, p)
+                                }
+                                c == 0 || c == 1 -> {
+                                    p.style = Paint.Style.FILL
+                                    if (slot.isNight) {
+                                        p.color = Color.rgb(253, 230, 138)
+                                        canvas.drawCircle(18f, 18f, 8.2f, p)
+                                        p.color = boxMidColor
+                                        canvas.drawCircle(22f, 15.2f, 7.2f, p)
+                                    } else {
+                                        p.color = Color.argb(56, 255, 213, 79)
+                                        canvas.drawCircle(18f, 18f, 10.2f, p)
+                                        p.color = Color.rgb(255, 213, 79)
+                                        canvas.drawCircle(18f, 18f, 7.8f, p)
+                                    }
+                                }
+                                c == 2 -> {
+                                    p.style = Paint.Style.FILL
+                                    if (slot.isNight) {
+                                        p.color = Color.rgb(253, 230, 138)
+                                        canvas.drawCircle(23f, 13.5f, 5.5f, p)
+                                        p.color = boxMidColor
+                                        canvas.drawCircle(25.6f, 11.6f, 4.8f, p)
+                                    } else {
+                                        p.color = Color.rgb(255, 213, 79)
+                                        canvas.drawCircle(23f, 14f, 5.6f, p)
+                                    }
+                                    drawCloud(16.8f, 20f, 0.92f, Color.WHITE)
+                                }
+                                else -> {
+                                    drawCloud(19.5f, 18f, 0.85f, Color.rgb(220, 230, 225))
+                                    drawCloud(16.8f, 19.5f, 0.92f, Color.WHITE)
+                                }
+                            }
+                        }
+                    }
+                    canvas.restore()
+                }
+            }
+
+        body.addView(hourlyBox, LinearLayout.LayoutParams(-1, -2))
+        addGap(body, 16)
 
         fun loadCityWeather(targetCity: String) {
             Thread {
                 try {
                     val d = WeatherAlarmReceiver.fetchDetailedWeather(targetCity)
                     runOnUiThread {
-                        if (!weatherCard.isAttachedToWindow) return@runOnUiThread
+                        if (!heroRow.isAttachedToWindow) return@runOnUiThread
                         currentCity = d.city
                         bigTemp.text = "${d.temperatureC}°C"
                         feelsLine.text = "Feels like ${d.feelsLikeC}°C"
-                        rainVal.text = "${d.rainChancePercent}%"
-                        humVal.text = "${d.humidityPercent}%"
-                        windVal.text = "${d.windKmh} km/h"
-                        sunriseView.text = "Sunrise ${d.sunrise}"
-                        sunsetView.text = "Sunset ${d.sunset}"
+                        hourlySummaryView.text = d.hourlySummary
+                        hourlyRow.removeAllViews()
+                        for (slot in d.hourlySlots) {
+                            val col = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER_HORIZONTAL
+                            }
+                            val timeTv = text(slot.timeLabel, 12f, Color.argb(242, 255, 255, 255), true).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 1
+                            }
+                            col.addView(timeTv)
+                            val iconView = createHourlyIconView(slot)
+                            col.addView(iconView, LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                                topMargin = dp(8)
+                                bottomMargin = dp(8)
+                            })
+                            val valLabel = when (slot.kind) {
+                                "sunrise" -> "Sunrise"
+                                "sunset" -> "Sunset"
+                                else -> "${slot.temperatureC ?: d.temperatureC}°"
+                            }
+                            val valSize = if (slot.kind == "weather") 17.5f else 13f
+                            val valTv = text(valLabel, valSize, Color.WHITE, true).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 1
+                            }
+                            col.addView(valTv)
+                            hourlyRow.addView(col, LinearLayout.LayoutParams(dp(58), -2))
+                        }
+                        hourlyScroll.scrollTo(0, 0)
                     }
                 } catch (e: Exception) {
                     runOnUiThread {
-                        if (!weatherCard.isAttachedToWindow) return@runOnUiThread
+                        if (!heroRow.isAttachedToWindow) return@runOnUiThread
                         feelsLine.text = e.message ?: "Could not load weather."
                     }
                 }
@@ -1309,32 +1541,421 @@ class MainActivity : Activity() {
             loadCityWeather(entered)
         }
 
-        // Bottom Weather Report Button
+        // Add weather Button directly after Rain / Hourly Box (no call icon)
         val reportBtn = Button(this).apply {
-            text = "Weather Report"
+            text = "Add weather"
             textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = rounded(orangeColor, 28)
-            minimumHeight = dp(56)
+            minimumHeight = dp(54)
             setOnClickListener {
                 val entered = cityEdit.text.toString().trim().ifBlank { currentCity }
-                prefs.edit()
-                    .putString(WeatherAlarmReceiver.KEY_CITY, entered)
-                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, "en")
-                    .apply()
-                WeatherAlarmReceiver.fetchAndCall(this@MainActivity, entered, "en")
-                Toast.makeText(this@MainActivity, "Preparing Weather Report...", Toast.LENGTH_SHORT).show()
+                showAddWeatherPage(entered, null)
             }
         }
         body.addView(reportBtn, LinearLayout.LayoutParams(-1, -2))
+
+        val weatherAutomations = AutomationStore.all(this)
+            .filter { it.type == AutomationStore.TYPE_WEATHER }
+            .sortedWith(compareBy<AutomationItem> { it.hour }.thenBy { it.minute })
+        if (weatherAutomations.isNotEmpty()) {
+            addGap(body, 18)
+            val timeFmt = SimpleDateFormat("h:mm a", Locale.US)
+            val cardsWrap = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            weatherAutomations.forEachIndexed { index, auto ->
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, auto.hour)
+                    set(Calendar.MINUTE, auto.minute)
+                }
+                val dayLabel = AutomationStore.formatDaysLabel(auto.days)
+                val shortTime = timeFmt.format(cal.time)
+                addBrushCardRow(
+                    cardsWrap,
+                    index,
+                    "Weather Report ${auto.city}",
+                    "$dayLabel\n$shortTime",
+                    auto.enabled,
+                    showSerialNumber = false
+                ) {
+                    showAddWeatherPage(auto.city, auto)
+                }
+                addGap(cardsWrap, 16)
+            }
+            body.addView(cardsWrap, LinearLayout.LayoutParams(-1, -2).apply {
+                leftMargin = -dp(10)
+                rightMargin = -dp(10)
+            })
+        }
 
         container.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         scroll.addView(container, ViewGroup.LayoutParams(-1, -1))
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
 
         loadCityWeather(currentCity)
+    }
+
+    private fun addUnifiedTimeField(
+        parent: LinearLayout,
+        labelText: String,
+        initialHour24: Int,
+        initialMinute: Int,
+        topMarginDp: Int = 14,
+        onTimeChanged: (Int, Int) -> Unit
+    ) {
+        val lbl = text(labelText, 14f, Color.BLACK, true)
+        parent.addView(lbl, LinearLayout.LayoutParams(-1, -2).apply {
+            if (topMarginDp > 0) topMargin = dp(topMarginDp)
+            bottomMargin = dp(6)
+        })
+
+        var curHour24 = ((initialHour24 % 24) + 24) % 24
+        var curMinute = initialMinute.coerceIn(0, 59)
+        var syncing = false
+
+        fun to12(h24: Int): Int = if (h24 % 12 == 0) 12 else h24 % 12
+        fun to24(h12: Int, isPm: Boolean): Int {
+            var h = h12.coerceIn(1, 12) % 12
+            if (isPm) h += 12
+            return h
+        }
+
+        val rowBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(6), dp(10), dp(6))
+            minimumHeight = dp(48)
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.BLACK)
+            }
+        }
+
+        fun digitBg(): GradientDrawable = GradientDrawable().apply {
+            setColor(Color.argb(18, 0, 0, 0))
+            cornerRadius = dp(8).toFloat()
+        }
+
+        val hourEdit = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2))
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.BLACK)
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+            background = digitBg()
+            setText(String.format(Locale.US, "%02d", to12(curHour24)))
+        }
+        val minEdit = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2))
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.BLACK)
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+            background = digitBg()
+            setText(String.format(Locale.US, "%02d", curMinute))
+        }
+
+        val amBtn = TextView(this).apply {
+            text = "AM"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            isClickable = true
+            isFocusable = true
+        }
+        val pmBtn = TextView(this).apply {
+            text = "PM"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            isClickable = true
+            isFocusable = true
+        }
+
+        fun refreshAmPm() {
+            val isPm = curHour24 >= 12
+            amBtn.setBackgroundColor(if (!isPm) Color.BLACK else Color.TRANSPARENT)
+            amBtn.setTextColor(if (!isPm) reminderCanvas else Color.BLACK)
+            pmBtn.setBackgroundColor(if (isPm) Color.BLACK else Color.TRANSPARENT)
+            pmBtn.setTextColor(if (isPm) reminderCanvas else Color.BLACK)
+        }
+        refreshAmPm()
+
+        fun syncInputsFromState() {
+            syncing = true
+            hourEdit.setText(String.format(Locale.US, "%02d", to12(curHour24)))
+            minEdit.setText(String.format(Locale.US, "%02d", curMinute))
+            refreshAmPm()
+            syncing = false
+        }
+
+        hourEdit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (syncing) return
+                val v = s?.toString()?.toIntOrNull() ?: return
+                if (v in 1..12) {
+                    curHour24 = to24(v, curHour24 >= 12)
+                    onTimeChanged(curHour24, curMinute)
+                }
+            }
+        })
+        hourEdit.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus && !syncing) {
+                val v = hourEdit.text?.toString()?.toIntOrNull()?.coerceIn(1, 12) ?: to12(curHour24)
+                curHour24 = to24(v, curHour24 >= 12)
+                onTimeChanged(curHour24, curMinute)
+                syncInputsFromState()
+            }
+        }
+
+        minEdit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (syncing) return
+                val v = s?.toString()?.toIntOrNull() ?: return
+                if (v in 0..59) {
+                    curMinute = v
+                    onTimeChanged(curHour24, curMinute)
+                }
+            }
+        })
+        minEdit.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus && !syncing) {
+                val v = minEdit.text?.toString()?.toIntOrNull()?.coerceIn(0, 59) ?: curMinute
+                curMinute = v
+                onTimeChanged(curHour24, curMinute)
+                syncInputsFromState()
+            }
+        }
+
+        amBtn.setOnClickListener {
+            if (curHour24 >= 12) {
+                playWheelTickSound(true)
+                curHour24 = to24(to12(curHour24), false)
+                onTimeChanged(curHour24, curMinute)
+                refreshAmPm()
+            }
+        }
+        pmBtn.setOnClickListener {
+            if (curHour24 < 12) {
+                playWheelTickSound(false)
+                curHour24 = to24(to12(curHour24), true)
+                onTimeChanged(curHour24, curMinute)
+                refreshAmPm()
+            }
+        }
+
+        val amPmGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.argb(180, 0, 0, 0))
+            }
+            addView(amBtn)
+            addView(pmBtn)
+        }
+
+        val clockIcon = object : View(this) {
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                style = Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val cx = width / 2f
+                val cy = height / 2f
+                val r = minOf(width, height) * 0.34f
+                canvas.drawCircle(cx, cy, r, p)
+                canvas.drawLine(cx, cy, cx, cy - r * 0.55f, p)
+                canvas.drawLine(cx, cy, cx + r * 0.42f, cy + r * 0.22f, p)
+            }
+        }.apply {
+            contentDescription = "Open clock time picker"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                TimePickerDialog(
+                    this@MainActivity,
+                    { _, pickedH24, pickedMin ->
+                        playWheelTickSound(true)
+                        curHour24 = pickedH24
+                        curMinute = pickedMin
+                        onTimeChanged(curHour24, curMinute)
+                        syncInputsFromState()
+                    },
+                    curHour24,
+                    curMinute,
+                    false
+                ).show()
+            }
+        }
+
+        rowBox.addView(hourEdit, LinearLayout.LayoutParams(dp(40), dp(36)))
+        rowBox.addView(text(":", 15f, Color.BLACK, true).apply {
+            setPadding(dp(4), 0, dp(4), 0)
+        })
+        rowBox.addView(minEdit, LinearLayout.LayoutParams(dp(40), dp(36)))
+        rowBox.addView(amPmGroup, LinearLayout.LayoutParams(-2, -2).apply {
+            leftMargin = dp(8)
+        })
+        rowBox.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        rowBox.addView(clockIcon, LinearLayout.LayoutParams(dp(36), dp(36)))
+
+        parent.addView(rowBox, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun showAddWeatherPage(defaultCity: String, existing: AutomationItem?) {
+        selectedTab = "automation"
+        val content = page(
+            if (existing != null) "Edit Weather" else "Add Weather",
+            showBottom = false,
+            showBackButton = true,
+            onBack = { showWeatherReportPage() }
+        )
+
+        var selectedHour = existing?.hour ?: 8
+        var selectedMinute = existing?.minute ?: 0
+
+        addUnifiedTimeField(content, "Daily Weather Time", selectedHour, selectedMinute, 0) { h, m ->
+            selectedHour = h
+            selectedMinute = m
+        }
+
+        addGap(content, 20)
+        val orangeColor = Color.rgb(249, 115, 22)
+        val sliderTrack = FrameLayout(this).apply {
+            background = rounded(orangeColor, 28)
+            elevation = dp(2).toFloat()
+        }
+        val trackLabel = TextView(this).apply {
+            text = if (existing != null) "Edit Weather" else "Add Weather"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        sliderTrack.addView(trackLabel, FrameLayout.LayoutParams(-1, -1))
+
+        val knobSize = dp(48)
+        val trackPad = dp(5)
+        val knobView = TextView(this).apply {
+            text = "→"
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(orangeColor)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            elevation = dp(3).toFloat()
+        }
+        val knobLp = FrameLayout.LayoutParams(knobSize, knobSize).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            leftMargin = trackPad
+        }
+        sliderTrack.addView(knobView, knobLp)
+
+        var downRawX = 0f
+        var startTransX = 0f
+        var completing = false
+        val resolvedCity = existing?.city?.ifBlank { defaultCity } ?: defaultCity.ifBlank { "Bengaluru" }
+
+        fun tryComplete(maxTransX: Float) {
+            completing = true
+            knobView.translationX = maxTransX
+            knobView.text = "✓"
+            trackLabel.alpha = 1f
+            trackLabel.text = if (existing != null) "Updating..." else "Adding..."
+            playWheelTickSound(true)
+            sliderTrack.postDelayed({
+                trackLabel.text = if (existing != null) "Weather updated" else "Weather added"
+                val item = AutomationItem(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    type = AutomationStore.TYPE_WEATHER,
+                    title = "Weather - $resolvedCity",
+                    city = resolvedCity,
+                    hour = selectedHour,
+                    minute = selectedMinute,
+                    language = "en",
+                    enabled = true,
+                    days = emptyList()
+                )
+                AutomationStore.save(this@MainActivity, item)
+                getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE).edit()
+                    .putString(WeatherAlarmReceiver.KEY_CITY, resolvedCity)
+                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, "en")
+                    .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, true)
+                    .apply()
+                Toast.makeText(this@MainActivity, "Weather added for $resolvedCity.", Toast.LENGTH_SHORT).show()
+                showWeatherReportPage()
+            }, 1000L)
+        }
+
+        knobView.setOnTouchListener { v, event ->
+            if (completing) return@setOnTouchListener true
+            val maxTransX = (sliderTrack.width - knobSize - trackPad * 2).toFloat().coerceAtLeast(0f)
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    downRawX = event.rawX
+                    startTransX = v.translationX
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (maxTransX > 0f) {
+                        val nextX = (startTransX + (event.rawX - downRawX)).coerceIn(0f, maxTransX)
+                        v.translationX = nextX
+                        trackLabel.alpha = (1f - (nextX / maxTransX) * 1.35f).coerceIn(0.2f, 1f)
+                        if (nextX >= maxTransX - dp(4)) {
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                            tryComplete(maxTransX)
+                        }
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    if (!completing) {
+                        if (maxTransX > 0f && v.translationX >= maxTransX * 0.85f) {
+                            tryComplete(maxTransX)
+                        } else {
+                            v.animate().translationX(0f).setDuration(180).start()
+                            trackLabel.alpha = 1f
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        content.addView(sliderTrack, LinearLayout.LayoutParams(-1, dp(58)))
+        if (existing != null) {
+            addGap(content, 12)
+            content.addView(button("Delete weather", false) {
+                AutomationStore.delete(this@MainActivity, existing.id)
+                Toast.makeText(this@MainActivity, "Weather schedule deleted.", Toast.LENGTH_SHORT).show()
+                showWeatherReportPage()
+            })
+        }
     }
 
     private fun showAutomationSetup(presetKind: String) {
@@ -1611,37 +2232,6 @@ class MainActivity : Activity() {
         selectedTab = "automation"
         val isTablets = presetKind == "tablets"
         val isHydration = presetKind == "hydration"
-        val mintBg = Color.rgb(245, 250, 247)      // #F5FAF7
-        val mintAccent = Color.rgb(78, 157, 128)   // #4E9D80
-        val mintInk = Color.rgb(30, 37, 35)        // #1E2523
-        val mintMuted = Color.rgb(102, 115, 110)   // #66736E
-        val orangeColor = Color.rgb(249, 115, 22)  // #F97316
-
-        root.removeAllViews()
-        root.setBackgroundColor(mintBg)
-        window.statusBarColor = mintBg
-
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(mintBg)
-        }
-
-        // Top Bar
-        val topBar = FrameLayout(this).apply {
-            setPadding(dp(18), dp(20), dp(18), dp(14))
-        }
-        val backButton = TextView(this).apply {
-            text = "‹"
-            textSize = 28f
-            setTextColor(mintInk)
-            gravity = Gravity.CENTER
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showAutomationSetup(presetKind) }
-        }
-        topBar.addView(backButton, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
-
         val headerTitle = when {
             existing != null && isTablets -> "Edit Tablet Reminder"
             existing != null && isHydration -> "Edit Hydration Reminder"
@@ -1650,259 +2240,92 @@ class MainActivity : Activity() {
             isHydration -> "Add Hydration Reminder"
             else -> "Add Auto Reminder"
         }
-        topBar.addView(
-            text(headerTitle, 18f, mintInk, true).apply { gravity = Gravity.CENTER },
-            FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)
+
+        val content = page(
+            headerTitle,
+            showBottom = false,
+            showBackButton = true,
+            onBack = { showAutomationSetup(presetKind) }
         )
 
-        if (existing != null) {
-            val deleteBtn = TextView(this).apply {
-                text = "🗑"
-                textSize = 16f
-                setTextColor(Color.rgb(220, 38, 38))
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    AutomationStore.delete(this@MainActivity, existing.id)
-                    Toast.makeText(this@MainActivity, "Reminder deleted.", Toast.LENGTH_SHORT).show()
-                    showAutomationSetup(presetKind)
-                }
+        var selectedHour = existing?.hour ?: 7
+        var selectedMinute = existing?.minute ?: 0
+
+        fun addBlackLabel(parent: LinearLayout, textValue: String, topMarginDp: Int = 14) {
+            val lbl = text(textValue, 14f, Color.BLACK, true)
+            val lp = LinearLayout.LayoutParams(-1, -2).apply {
+                if (topMarginDp > 0) topMargin = dp(topMarginDp)
+                bottomMargin = dp(6)
             }
-            topBar.addView(deleteBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
-        }
-        container.addView(topBar)
-
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(6), dp(20), dp(28))
+            parent.addView(lbl, lp)
         }
 
-        fun inputBoxBg(): GradientDrawable = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), Color.argb(115, 78, 157, 128))
+        fun blackOutlinedBox(radius: Int = 12): GradientDrawable = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), Color.BLACK)
         }
 
         val titleEdit = if (!isHydration) {
-            form.addView(text(
-                if (isTablets) "Tablet Name" else "Reminder Name",
-                13f,
-                mintInk,
-                true
-            ))
-            addGap(form, 6)
+            addBlackLabel(content, if (isTablets) "Tablet Name" else "Reminder Name", 0)
             EditText(this).apply {
                 setSingleLine(true)
                 hint = if (isTablets) "e.g. Aspirin Med" else "e.g. Morning Meditation"
                 setText(existing?.title ?: "")
                 textSize = 15f
-                setTextColor(mintInk)
-                setHintTextColor(mintMuted)
+                setTextColor(Color.BLACK)
+                setHintTextColor(Color.argb(140, 0, 0, 0))
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = inputBoxBg()
+                background = blackOutlinedBox(12)
             }.also {
-                form.addView(it, LinearLayout.LayoutParams(-1, dp(52)))
-                addGap(form, 14)
+                content.addView(it, LinearLayout.LayoutParams(-1, dp(52)))
             }
         } else {
             null
         }
 
-        val isAuto = !isTablets && !isHydration
-        val allDayOrder = listOf(1, 2, 3, 4, 5, 6, 0)
-        val dayLabels = listOf(
-            1 to "M",
-            2 to "T",
-            3 to "W",
-            4 to "T",
-            5 to "F",
-            6 to "S",
-            0 to "S"
-        )
-        val selectedDays = if (isAuto) {
-            (existing?.days?.takeIf { it.isNotEmpty() } ?: allDayOrder).toMutableList()
+        val labelText = when {
+            isTablets -> "Why you take"
+            isHydration -> "Quantity"
+            else -> "What says in call"
+        }
+        addBlackLabel(content, labelText, if (isHydration) 0 else 14)
+
+        val initialNote = if (isHydration) {
+            existing?.subtitle?.ifBlank { existing.title } ?: ""
         } else {
-            mutableListOf()
+            existing?.subtitle ?: ""
         }
-
-        if (isAuto) {
-            form.addView(text("What days in call", 13f, mintInk, true))
-            addGap(form, 6)
-
-            val daysCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = inputBoxBg()
-            }
-            val daysHeaderRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val daysSummaryText = text(
-                AutomationStore.formatDaysLabel(selectedDays),
-                12f,
-                mintMuted
-            )
-            val everyDayAction = text("Every day", 12f, mintAccent, true).apply {
-                visibility = if (selectedDays.size < 7) View.VISIBLE else View.GONE
-                isClickable = true
-                isFocusable = true
-            }
-            daysHeaderRow.addView(daysSummaryText, LinearLayout.LayoutParams(0, -2, 1f))
-            daysHeaderRow.addView(everyDayAction)
-            daysCard.addView(daysHeaderRow)
-            addGap(daysCard, 10)
-
-            val chipsRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val chipViews = mutableMapOf<Int, TextView>()
-
-            fun refreshDayChips() {
-                daysSummaryText.text = if (selectedDays.isEmpty()) {
-                    "Select days"
-                } else {
-                    AutomationStore.formatDaysLabel(selectedDays)
-                }
-                everyDayAction.visibility = if (selectedDays.size < 7) View.VISIBLE else View.GONE
-                dayLabels.forEach { (dayVal, _) ->
-                    val chip = chipViews[dayVal] ?: return@forEach
-                    val active = selectedDays.contains(dayVal)
-                    chip.setTextColor(if (active) Color.WHITE else mintInk)
-                    chip.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-                    chip.background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(if (active) mintAccent else Color.rgb(241, 246, 243))
-                    }
-                }
-            }
-
-            everyDayAction.setOnClickListener {
-                playWheelTickSound(true)
-                selectedDays.clear()
-                selectedDays.addAll(allDayOrder)
-                refreshDayChips()
-            }
-
-            dayLabels.forEachIndexed { idx, (dayVal, shortLabel) ->
-                val chipWrap = FrameLayout(this)
-                val chip = TextView(this).apply {
-                    text = shortLabel
-                    textSize = 13f
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener {
-                        val wasSelected = selectedDays.contains(dayVal)
-                        playWheelTickSound(!wasSelected)
-                        if (wasSelected) {
-                            selectedDays.remove(dayVal)
-                        } else {
-                            selectedDays.add(dayVal)
-                        }
-                        refreshDayChips()
-                    }
-                }
-                chipViews[dayVal] = chip
-                chipWrap.addView(chip, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-                chipsRow.addView(
-                    chipWrap,
-                    LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-                        if (idx > 0) leftMargin = dp(4)
-                    }
-                )
-            }
-            refreshDayChips()
-            daysCard.addView(chipsRow)
-            form.addView(daysCard)
-            addGap(form, 16)
-        }
-
-        val noteEdit = if (isTablets || isHydration) {
-            form.addView(text(
-                if (isTablets) "Why you take" else "Quantity",
-                13f,
-                mintInk,
-                true
-            ))
-            addGap(form, 6)
-            EditText(this).apply {
+        val noteEdit = EditText(this).apply {
+            if (isHydration) {
                 setSingleLine(true)
-                hint = if (isTablets) "e.g. Fever / Blood pressure" else "e.g. 250 ml"
-                val initialQty = if (isHydration) {
-                    existing?.subtitle?.ifBlank { existing.title } ?: ""
-                } else {
-                    existing?.subtitle ?: ""
-                }
-                setText(initialQty)
-                textSize = 15f
-                setTextColor(mintInk)
-                setHintTextColor(mintMuted)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = inputBoxBg()
-            }.also {
-                form.addView(it, LinearLayout.LayoutParams(-1, dp(52)))
-                addGap(form, 16)
+            } else {
+                minLines = 2
+                maxLines = 4
+                gravity = Gravity.TOP or Gravity.START
             }
-        } else {
-            null
+            hint = when {
+                isTablets -> "e.g. Fever / Blood pressure"
+                isHydration -> "e.g. 250 ml"
+                else -> "Write what you want to hear during the call"
+            }
+            setText(initialNote)
+            textSize = 15f
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.argb(140, 0, 0, 0))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = blackOutlinedBox(12)
+        }
+        content.addView(noteEdit, LinearLayout.LayoutParams(-1, dp(if (isHydration) 52 else 104)))
+
+        addUnifiedTimeField(content, "Time", selectedHour, selectedMinute, 14) { h, m ->
+            selectedHour = h
+            selectedMinute = m
         }
 
-        form.addView(text("Daily Call Time", 13f, mintInk, true))
-        addGap(form, 6)
-
-        val initialHour24 = existing?.hour ?: 7
-        val initialMin = existing?.minute ?: 0
-        val initialPeriod = if (initialHour24 >= 12) 1 else 0
-        val initialHour12 = if (initialHour24 % 12 == 0) 12 else initialHour24 % 12
-
-        val wheelCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = inputBoxBg()
-        }
-        val hPicker = NumberPicker(this).apply {
-            minValue = 1
-            maxValue = 12
-            value = initialHour12
-            wrapSelectorWheel = true
-            setFormatter { String.format(Locale.US, "%02d", it) }
-            setOnValueChangedListener { _, oldVal, newVal -> playWheelTickSound(newVal > oldVal) }
-        }
-        val mPicker = NumberPicker(this).apply {
-            minValue = 0
-            maxValue = 59
-            value = initialMin
-            wrapSelectorWheel = true
-            setFormatter { String.format(Locale.US, "%02d", it) }
-            setOnValueChangedListener { _, oldVal, newVal -> playWheelTickSound(newVal > oldVal) }
-        }
-        val pPicker = NumberPicker(this).apply {
-            minValue = 0
-            maxValue = 1
-            displayedValues = arrayOf("AM", "PM")
-            value = initialPeriod
-            wrapSelectorWheel = false
-            setOnValueChangedListener { _, oldVal, newVal -> playWheelTickSound(newVal > oldVal) }
-        }
-        wheelCard.addView(hPicker, LinearLayout.LayoutParams(0, -2, 1f))
-        wheelCard.addView(text(":", 20f, mintInk, true).apply { gravity = Gravity.CENTER })
-        wheelCard.addView(mPicker, LinearLayout.LayoutParams(0, -2, 1f))
-        wheelCard.addView(pPicker, LinearLayout.LayoutParams(0, -2, 1f))
-        form.addView(wheelCard)
-
-        form.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-        addGap(form, 20)
-
-        val actionText = when {
-            existing != null -> "Save Reminder"
-            isTablets -> "Add Tablet Reminder"
-            isHydration -> "Add Hydration Reminder"
-            else -> "Add Auto Reminder"
-        }
+        addGap(content, 20)
+        val orangeColor = Color.rgb(249, 115, 22)
+        val actionText = headerTitle
 
         val sliderTrack = FrameLayout(this).apply {
             background = rounded(orangeColor, 28)
@@ -1943,7 +2366,7 @@ class MainActivity : Activity() {
 
         fun tryComplete(maxTransX: Float) {
             val enteredTitle = titleEdit?.text?.toString()?.trim().orEmpty()
-            val enteredNote = noteEdit?.text?.toString()?.trim().orEmpty()
+            val enteredNote = noteEdit.text?.toString()?.trim().orEmpty()
             if (isHydration) {
                 if (enteredNote.isBlank()) {
                     knobView.animate().translationX(0f).setDuration(180).start()
@@ -1960,40 +2383,28 @@ class MainActivity : Activity() {
                     Toast.LENGTH_SHORT
                 ).show()
                 return
-            } else if (isAuto && selectedDays.isEmpty()) {
-                knobView.animate().translationX(0f).setDuration(180).start()
-                trackLabel.alpha = 1f
-                Toast.makeText(this@MainActivity, "Select at least one day.", Toast.LENGTH_SHORT).show()
-                return
             }
 
             completing = true
             knobView.translationX = maxTransX
             knobView.text = "✓"
             trackLabel.alpha = 1f
-            trackLabel.text = if (existing != null) "Saving..." else "Adding..."
+            trackLabel.text = if (existing != null) "Updating..." else "Adding..."
             playWheelTickSound(true)
             sliderTrack.postDelayed({
-                trackLabel.text = if (existing != null) "Reminder saved" else "Reminder added"
-                var h24 = hPicker.value % 12
-                if (pPicker.value == 1) h24 += 12
-                val orderedSelectedDays = if (isAuto) {
-                    allDayOrder.filter { selectedDays.contains(it) }
-                } else {
-                    emptyList()
-                }
+                trackLabel.text = if (existing != null) "Reminder updated" else "Reminder added"
                 val item = AutomationItem(
                     id = existing?.id ?: UUID.randomUUID().toString(),
                     type = AutomationStore.TYPE_REMINDER,
                     title = if (isHydration) enteredNote else enteredTitle,
                     city = "",
-                    hour = h24,
-                    minute = mPicker.value,
+                    hour = selectedHour,
+                    minute = selectedMinute,
                     language = "en",
                     enabled = true,
                     category = presetKind,
-                    subtitle = if (isTablets) enteredNote else "",
-                    days = orderedSelectedDays
+                    subtitle = if (isHydration) "" else enteredNote,
+                    days = emptyList()
                 )
                 AutomationStore.save(this@MainActivity, item)
                 Toast.makeText(this@MainActivity, "Daily automation saved.", Toast.LENGTH_SHORT).show()
@@ -2039,11 +2450,15 @@ class MainActivity : Activity() {
             }
         }
 
-        form.addView(sliderTrack, LinearLayout.LayoutParams(-1, dp(58)))
-
-        container.addView(form, LinearLayout.LayoutParams(-1, 0, 1f))
-        scroll.addView(container, ViewGroup.LayoutParams(-1, -1))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        content.addView(sliderTrack, LinearLayout.LayoutParams(-1, dp(58)))
+        if (existing != null) {
+            addGap(content, 12)
+            content.addView(button("Delete reminder", false) {
+                AutomationStore.delete(this@MainActivity, existing.id)
+                Toast.makeText(this@MainActivity, "Reminder deleted.", Toast.LENGTH_SHORT).show()
+                showAutomationSetup(presetKind)
+            })
+        }
     }
 
 
@@ -2115,19 +2530,17 @@ class MainActivity : Activity() {
         }
         content.addView(dateButton, LinearLayout.LayoutParams(-1, -2))
 
-        addBlackLabel(content, "Time")
-        timeButton = Button(this).apply {
-            text = timeLabel()
-            textSize = 15f
-            isAllCaps = false
-            setTextColor(Color.BLACK)
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = blackOutlinedBox(14)
-            minimumHeight = dp(48)
-            setOnClickListener { pickTime() }
+        addUnifiedTimeField(
+            content,
+            "Time",
+            editorTime.get(Calendar.HOUR_OF_DAY),
+            editorTime.get(Calendar.MINUTE),
+            14
+        ) { h, m ->
+            editorTime.set(Calendar.HOUR_OF_DAY, h)
+            editorTime.set(Calendar.MINUTE, m)
+            editorTime.set(Calendar.SECOND, 0)
         }
-        content.addView(timeButton, LinearLayout.LayoutParams(-1, -2))
 
         addGap(content, 20)
         val orangeColor = Color.rgb(249, 115, 22) // #F97316
@@ -2237,81 +2650,12 @@ class MainActivity : Activity() {
     }
 
     private fun dateLabel(): String = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(editorDate.time)
-    private fun timeLabel(): String = SimpleDateFormat("h:mm a", Locale.getDefault()).format(editorTime.time)
 
     private fun pickDate() {
         DatePickerDialog(this, { _, year, month, day ->
             editorDate.set(year, month, day)
             dateButton?.text = dateLabel()
         }, editorDate.get(Calendar.YEAR), editorDate.get(Calendar.MONTH), editorDate.get(Calendar.DAY_OF_MONTH)).show()
-    }
-
-    private fun pickTime() {
-        val currentHour24 = editorTime.get(Calendar.HOUR_OF_DAY)
-        val currentMin = editorTime.get(Calendar.MINUTE)
-        val initialPeriod = if (currentHour24 >= 12) 1 else 0
-        val initialHour12 = if (currentHour24 % 12 == 0) 12 else currentHour24 % 12
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-        }
-
-        val hourPicker = NumberPicker(this).apply {
-            minValue = 1
-            maxValue = 12
-            value = initialHour12
-            wrapSelectorWheel = true
-            setFormatter { String.format(Locale.US, "%02d", it) }
-            setOnValueChangedListener { _, oldVal, newVal ->
-                playWheelTickSound(newVal > oldVal)
-            }
-        }
-        val minPicker = NumberPicker(this).apply {
-            minValue = 0
-            maxValue = 59
-            value = currentMin
-            wrapSelectorWheel = true
-            setFormatter { String.format(Locale.US, "%02d", it) }
-            setOnValueChangedListener { _, oldVal, newVal ->
-                playWheelTickSound(newVal > oldVal)
-            }
-        }
-        val periodPicker = NumberPicker(this).apply {
-            minValue = 0
-            maxValue = 1
-            displayedValues = arrayOf("AM", "PM")
-            value = initialPeriod
-            wrapSelectorWheel = false
-            setOnValueChangedListener { _, oldVal, newVal ->
-                playWheelTickSound(newVal > oldVal)
-            }
-        }
-
-        container.addView(hourPicker, LinearLayout.LayoutParams(0, -2, 1f))
-        container.addView(text(":", 22f, Color.BLACK, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), 0, dp(4), 0)
-        })
-        container.addView(minPicker, LinearLayout.LayoutParams(0, -2, 1f))
-        container.addView(periodPicker, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            leftMargin = dp(8)
-        })
-
-        AlertDialog.Builder(this)
-            .setTitle("Set Time")
-            .setView(container)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Set Time") { _, _ ->
-                var hour24 = hourPicker.value % 12
-                if (periodPicker.value == 1) hour24 += 12
-                editorTime.set(Calendar.HOUR_OF_DAY, hour24)
-                editorTime.set(Calendar.MINUTE, minPicker.value)
-                editorTime.set(Calendar.SECOND, 0)
-                timeButton?.text = timeLabel()
-            }
-            .show()
     }
 
     private fun saveEditor() {

@@ -24,6 +24,7 @@ import { AutomationView } from "./components/AutomationView";
 import { AutomationEditorView } from "./components/AutomationEditorView";
 import { AutomationItemEditorView } from "./components/AutomationItemEditorView";
 import { WeatherReportView } from "./components/WeatherReportView";
+import { AddWeatherView } from "./components/AddWeatherView";
 import { SettingsView } from "./components/SettingsView";
 import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
 
@@ -39,6 +40,7 @@ function resolveTab(screen: ActiveScreen): TabId {
   if (
     screen.kind === "automation" ||
     screen.kind === "weather-report" ||
+    screen.kind === "add-weather" ||
     screen.kind === "automation-editor" ||
     screen.kind === "automation-item-editor"
   ) {
@@ -104,6 +106,7 @@ export function App() {
     screen.kind !== "editor" &&
     screen.kind !== "detail" &&
     screen.kind !== "weather-report" &&
+    screen.kind !== "add-weather" &&
     screen.kind !== "automation-editor" &&
     screen.kind !== "automation-item-editor";
 
@@ -188,12 +191,41 @@ export function App() {
       {screen.kind === "weather-report" && (
         <WeatherReportView
           weatherSettings={weatherSettings}
+          weatherAutomations={automations.filter((a) => a.type === "WEATHER")}
           onBack={() => setScreen({ kind: "automation" })}
           onSaveWeather={(next) => {
             WeatherSettingsStore.save(next);
             setWeatherSettings(next);
           }}
-          onTriggerCall={handleTriggerCall}
+          onOpenAddWeather={() => setScreen({ kind: "add-weather", item: null })}
+          onEditWeatherAutomation={(item) =>
+            setScreen({ kind: "add-weather", item })
+          }
+          onToast={showToast}
+        />
+      )}
+
+      {screen.kind === "add-weather" && (
+        <AddWeatherView
+          defaultCity={weatherSettings.city}
+          item={screen.item ?? null}
+          onBack={() => setScreen({ kind: "weather-report" })}
+          onSave={(item, resolvedCity) => {
+            setAutomations(AutomationStore.save(item));
+            const nextWeather: WeatherSettings = {
+              city: resolvedCity,
+              language: "en",
+              enabled: true,
+            };
+            WeatherSettingsStore.save(nextWeather);
+            setWeatherSettings(nextWeather);
+            showToast(`Weather added for ${resolvedCity}.`);
+            setScreen({ kind: "weather-report" });
+          }}
+          onDelete={(id) => {
+            setAutomations(AutomationStore.delete(id));
+            setScreen({ kind: "weather-report" });
+          }}
           onToast={showToast}
         />
       )}

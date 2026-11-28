@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { playWheelTickSound, warmUpAudio } from "../services/soundEffects";
 import type { ReminderItem } from "../types/reminder";
+import { TimePickerField } from "./TimePickerField";
 
 interface ReminderEditorViewProps {
   item: ReminderItem | null;
@@ -10,10 +11,6 @@ interface ReminderEditorViewProps {
   onToast: (message: string) => void;
 }
 
-const WHEEL_ITEM_HEIGHT = 44;
-const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
-const MINUTES_60 = Array.from({ length: 60 }, (_, i) => i);
-const PERIODS = ["AM", "PM"] as const;
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 function toDateInputValue(date: Date): string {
@@ -40,156 +37,11 @@ function formatDisplayDate(dateStr: string): string {
   }).format(dt);
 }
 
-function formatDisplayTime(timeStr: string): string {
-  const [h, m] = timeStr.split(":").map(Number);
-  const dt = new Date();
-  dt.setHours(h ?? 8, m ?? 0, 0, 0);
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(dt);
-}
-
-function parse24To12(timeStr: string): {
-  hour12: number;
-  minute: number;
-  period: "AM" | "PM";
-} {
-  const [hRaw, mRaw] = timeStr.split(":").map(Number);
-  const h24 = Number.isFinite(hRaw) ? hRaw : 8;
-  const minute = Number.isFinite(mRaw) ? mRaw : 0;
-  const period: "AM" | "PM" = h24 >= 12 ? "PM" : "AM";
-  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return { hour12, minute, period };
-}
-
-function format12To24(
-  hour12: number,
-  minute: number,
-  period: "AM" | "PM"
-): string {
-  let h24 = hour12 % 12;
-  if (period === "PM") h24 += 12;
-  return `${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-}
-
 function generateId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function WheelColumn<T extends string | number>({
-  items,
-  selectedIndex,
-  formatItem,
-  label,
-  onSelectIndex,
-}: {
-  items: readonly T[];
-  selectedIndex: number;
-  formatItem: (val: T) => string;
-  label: string;
-  onSelectIndex: (index: number) => void;
-}) {
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const scrollTimerRef = useRef<number | null>(null);
-  const lastTickIndexRef = useRef<number>(selectedIndex);
-
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    lastTickIndexRef.current = selectedIndex;
-    el.scrollTo({
-      top: selectedIndex * WHEEL_ITEM_HEIGHT,
-      behavior: "instant" as ScrollBehavior,
-    });
-  }, [selectedIndex]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimerRef.current !== null) {
-        window.clearTimeout(scrollTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleScroll = () => {
-    const el = listRef.current;
-    if (!el) return;
-
-    const currentIdx = Math.max(
-      0,
-      Math.min(items.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT))
-    );
-    if (currentIdx !== lastTickIndexRef.current) {
-      const direction = currentIdx < lastTickIndexRef.current ? "up" : "down";
-      lastTickIndexRef.current = currentIdx;
-      playWheelTickSound(direction);
-    }
-
-    if (scrollTimerRef.current !== null) {
-      window.clearTimeout(scrollTimerRef.current);
-    }
-    scrollTimerRef.current = window.setTimeout(() => {
-      const idx = Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT);
-      const clamped = Math.max(0, Math.min(items.length - 1, idx));
-      if (clamped !== selectedIndex) {
-        onSelectIndex(clamped);
-      }
-      el.scrollTo({
-        top: clamped * WHEEL_ITEM_HEIGHT,
-        behavior: "smooth",
-      });
-    }, 80);
-  };
-
-  return (
-    <div className="relative h-[176px] flex-1 overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1 top-1/2 z-0 h-[44px] -translate-y-1/2 rounded-lg border-y-[1.5px] border-black/80 bg-black/5"
-      />
-      <div
-        ref={listRef}
-        aria-label={label}
-        onScroll={handleScroll}
-        className="relative z-10 h-full snap-y snap-mandatory overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <div className="h-[66px]" />
-        {items.map((item, idx) => {
-          const active = idx === selectedIndex;
-          return (
-            <button
-              key={String(item)}
-              type="button"
-              onClick={() => {
-                if (idx !== lastTickIndexRef.current) {
-                  playWheelTickSound(
-                    idx < lastTickIndexRef.current ? "up" : "down"
-                  );
-                  lastTickIndexRef.current = idx;
-                }
-                onSelectIndex(idx);
-                listRef.current?.scrollTo({
-                  top: idx * WHEEL_ITEM_HEIGHT,
-                  behavior: "smooth",
-                });
-              }}
-              className={`font-mono-tabular flex h-[44px] w-full snap-center items-center justify-center text-[20px] transition-colors ${
-                active ? "font-bold text-black" : "font-medium text-black/45"
-              }`}
-            >
-              {formatItem(item)}
-            </button>
-          );
-        })}
-        <div className="h-[66px]" />
-      </div>
-    </div>
-  );
 }
 
 export function ReminderEditorView({
@@ -208,11 +60,6 @@ export function ReminderEditorView({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calYear, setCalYear] = useState(() => initialDate.getFullYear());
   const [calMonth, setCalMonth] = useState(() => initialDate.getMonth());
-
-  const [timeWheelOpen, setTimeWheelOpen] = useState(false);
-  const [wheelHourIdx, setWheelHourIdx] = useState(0);
-  const [wheelMinIdx, setWheelMinIdx] = useState(0);
-  const [wheelPeriodIdx, setWheelPeriodIdx] = useState(0);
 
   const sliderTrackRef = useRef<HTMLDivElement | null>(null);
   const startClientXRef = useRef(0);
@@ -243,14 +90,9 @@ export function ReminderEditorView({
     setCalendarOpen(true);
   };
 
-  const openTimeWheel = () => {
-    warmUpAudio();
-    const { hour12, minute, period } = parse24To12(timeStr);
-    setWheelHourIdx(hour12 - 1);
-    setWheelMinIdx(minute);
-    setWheelPeriodIdx(period === "PM" ? 1 : 0);
-    setTimeWheelOpen(true);
-  };
+  const [parsedHourRaw, parsedMinRaw] = timeStr.split(":").map(Number);
+  const currentHour24 = Number.isFinite(parsedHourRaw) ? parsedHourRaw : 8;
+  const currentMinute = Number.isFinite(parsedMinRaw) ? parsedMinRaw : 0;
 
   const validateFields = (): {
     trimmedTitle: string;
@@ -431,18 +273,16 @@ export function ReminderEditorView({
               </button>
             </div>
 
-            <div>
-              <label className="block text-[14px] font-bold text-black">
-                Time
-              </label>
-              <button
-                type="button"
-                onClick={openTimeWheel}
-                className="font-mono-tabular mt-1.5 flex min-h-[48px] w-full items-center rounded-[14px] border-[1.5px] border-black bg-transparent px-3.5 text-left text-sm font-medium text-black transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-              >
-                {formatDisplayTime(timeStr)}
-              </button>
-            </div>
+            <TimePickerField
+              label="Time"
+              hour24={currentHour24}
+              minute={currentMinute}
+              onChange={(nextH, nextM) => {
+                setTimeStr(
+                  `${String(nextH).padStart(2, "0")}:${String(nextM).padStart(2, "0")}`
+                );
+              }}
+            />
           </div>
 
           <div
@@ -619,75 +459,6 @@ export function ReminderEditorView({
         </div>
       )}
 
-      {timeWheelOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Choose time"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-        >
-          <div className="w-full max-w-sm rounded-[22px] border-[1.5px] border-black bg-[#FADFB6] p-5 shadow-xl">
-            <h2 className="text-center text-base font-bold text-black">
-              Set Time
-            </h2>
-            <p className="mt-0.5 text-center text-xs font-medium text-black/70">
-              Scroll up or down to set hour, minute, and AM/PM
-            </p>
-
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border-[1.5px] border-black bg-[#F3E9D9]/55 px-2 py-2">
-              <WheelColumn
-                label="Hour"
-                items={HOURS_12}
-                selectedIndex={wheelHourIdx}
-                formatItem={(v) => String(v).padStart(2, "0")}
-                onSelectIndex={setWheelHourIdx}
-              />
-              <span className="font-mono-tabular text-xl font-bold text-black">
-                :
-              </span>
-              <WheelColumn
-                label="Minute"
-                items={MINUTES_60}
-                selectedIndex={wheelMinIdx}
-                formatItem={(v) => String(v).padStart(2, "0")}
-                onSelectIndex={setWheelMinIdx}
-              />
-              <WheelColumn
-                label="Period"
-                items={PERIODS}
-                selectedIndex={wheelPeriodIdx}
-                formatItem={(v) => String(v)}
-                onSelectIndex={setWheelPeriodIdx}
-              />
-            </div>
-
-            <div className="mt-4 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setTimeWheelOpen(false)}
-                className="min-h-[44px] flex-1 rounded-xl border-[1.5px] border-black text-sm font-semibold text-black hover:bg-black/5"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = format12To24(
-                    HOURS_12[wheelHourIdx] ?? 8,
-                    MINUTES_60[wheelMinIdx] ?? 0,
-                    PERIODS[wheelPeriodIdx] ?? "AM"
-                  );
-                  setTimeStr(next);
-                  setTimeWheelOpen(false);
-                }}
-                className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90"
-              >
-                Set Time
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

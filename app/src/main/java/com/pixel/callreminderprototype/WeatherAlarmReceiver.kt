@@ -125,6 +125,14 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             return "Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
         }
 
+        data class HourlyWeatherSlot(
+            val timeLabel: String,
+            val kind: String, // "weather", "sunrise", "sunset"
+            val weatherCode: Int,
+            val temperatureC: Int?,
+            val isNight: Boolean
+        )
+
         data class DetailedWeather(
             val city: String,
             val country: String,
@@ -137,8 +145,54 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val windKmh: Int,
             val rainChancePercent: Int,
             val sunrise: String,
-            val sunset: String
+            val sunset: String,
+            val hourlySummary: String,
+            val hourlySlots: List<HourlyWeatherSlot>
         )
+
+        private fun format12Hour(isoLocal: String): String {
+            val timePart = isoLocal.substringAfter("T", "")
+            val parts = timePart.split(":")
+            val h24 = parts.getOrNull(0)?.toIntOrNull() ?: return timePart
+            val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            val period = if (h24 >= 12) "PM" else "AM"
+            val h12 = if (h24 % 12 == 0) 12 else h24 % 12
+            return String.format("%d:%02d %s", h12, m, period)
+        }
+
+        private fun toLocalMinutesKey(isoLocal: String): Long {
+            val datePart = isoLocal.substringBefore("T", "")
+            val timePart = isoLocal.substringAfter("T", "")
+            if (datePart.isBlank() || timePart.isBlank()) return 0L
+            val dParts = datePart.split("-")
+            val tParts = timePart.split(":")
+            val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+                set(
+                    dParts.getOrNull(0)?.toIntOrNull() ?: 2026,
+                    (dParts.getOrNull(1)?.toIntOrNull() ?: 1) - 1,
+                    dParts.getOrNull(2)?.toIntOrNull() ?: 1,
+                    tParts.getOrNull(0)?.toIntOrNull() ?: 0,
+                    tParts.getOrNull(1)?.toIntOrNull() ?: 0,
+                    0
+                )
+                set(Calendar.MILLISECOND, 0)
+            }
+            return cal.timeInMillis / 60000L
+        }
+
+        private fun buildHourlySummary(codes: List<Int>, lowC: Int): String {
+            val upcoming = codes.take(6)
+            val lead = when {
+                upcoming.any { it >= 95 } -> "Thunderstorms likely early."
+                upcoming.any { it in 51..67 || it in 80..82 } -> "Rain showers likely early."
+                upcoming.any { it in 71..77 } -> "Snowfall expected early."
+                upcoming.any { it == 45 || it == 48 } -> "Foggy conditions expected."
+                upcoming.any { it == 3 } -> "Mostly cloudy skies."
+                upcoming.any { it == 1 || it == 2 } -> "Partly cloudy skies."
+                else -> "Clear skies expected."
+            }
+            return "$lead Low ${lowC}C."
+        }
 
         fun fetchDetailedWeather(city: String): DetailedWeather {
             val trimmed = city.trim().ifBlank { "Bengaluru" }
@@ -158,8 +212,9 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val forecast = getJson(
                 "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
                     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+                    "&hourly=temperature_2m,weather_code" +
                     "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
-                    "&timezone=auto&forecast_days=1"
+                    "&timezone=auto&forecast_days=2"
             )
             val current = forecast.getJSONObject("current")
             val daily = forecast.getJSONObject("daily")
@@ -172,10 +227,72 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val feels = kotlin.math.round(current.getDouble("apparent_temperature")).toInt()
             val humidity = current.getInt("relative_humidity_2m")
             val wind = kotlin.math.round(current.getDouble("wind_speed_10m")).toInt()
-            val rawCond = conditionText(current.getInt("weather_code"))
+            val currentCode = current.getInt("weather_code")
+            val rawCond = conditionText(currentCode)
             val titleCond = rawCond.split(" ").joinToString(" ") { w ->
                 w.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase() else ch.toString() }
             }
+
+            val currentIso = current.optString("time", "")
+            val nowMin = if (currentIso.isNotBlank()) toLocalMinutesKey(currentIso) else 0L
+            val hourlyObj = forecast.optJSONObject("hourly")
+            val hTimes = hourlyObj?.optJSONArray("time")
+            val hTemps = hourlyObj?.optJSONArray("temperature_2m")
+            val hCodes = hourlyObj?.optJSONArray("weather_code")
+
+            val rawSlots = mutableListOf<Pair<Long, HourlyWeatherSlot>>()
+            val pickedCodes = mutableListOf<Int>()
+
+            if (hTimes != null) {
+                for (i in 0 until hTimes.length()) {
+                    val tStr = hTimes.optString(i)
+                    val tMin = toLocalMinutesKey(tStr)
+                    if (nowMin > 0L && tMin < nowMin - 30L) continue
+                    if (pickedCodes.size >= 24) break
+                    val code = hCodes?.optInt(i, currentCode) ?: currentCode
+                    val hourNum = tStr.substringAfter("T", "12").substringBefore(":").toIntOrNull() ?: 12
+                    val hTemp = kotlin.math.round(hTemps?.optDouble(i, temp.toDouble()) ?: temp.toDouble()).toInt()
+                    pickedCodes.add(code)
+                    rawSlots.add(
+                        tMin to HourlyWeatherSlot(
+                            timeLabel = format12Hour(tStr),
+                            kind = "weather",
+                            weatherCode = code,
+                            temperatureC = hTemp,
+                            isNight = hourNum < 6 || hourNum >= 19
+                        )
+                    )
+                }
+            }
+
+            if (rawSlots.isNotEmpty()) {
+                val minW = rawSlots.first().first
+                val maxW = rawSlots.last().first
+                val srArr = daily.optJSONArray("sunrise")
+                val ssArr = daily.optJSONArray("sunset")
+                if (srArr != null) {
+                    for (i in 0 until srArr.length()) {
+                        val sr = srArr.optString(i)
+                        val m = toLocalMinutesKey(sr)
+                        if (m in minW..maxW) {
+                            rawSlots.add(m to HourlyWeatherSlot(format12Hour(sr), "sunrise", 0, null, false))
+                        }
+                    }
+                }
+                if (ssArr != null) {
+                    for (i in 0 until ssArr.length()) {
+                        val ss = ssArr.optString(i)
+                        val m = toLocalMinutesKey(ss)
+                        if (m in minW..maxW) {
+                            rawSlots.add(m to HourlyWeatherSlot(format12Hour(ss), "sunset", 0, null, false))
+                        }
+                    }
+                }
+            }
+
+            rawSlots.sortBy { it.first }
+            val hourlySlots = rawSlots.map { it.second }
+            val summary = buildHourlySummary(if (pickedCodes.isNotEmpty()) pickedCodes else listOf(currentCode), low)
 
             return DetailedWeather(
                 city = resolvedCity,
@@ -189,7 +306,9 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                 windKmh = wind,
                 rainChancePercent = rain,
                 sunrise = sunrise,
-                sunset = sunset
+                sunset = sunset,
+                hourlySummary = summary,
+                hourlySlots = hourlySlots
             )
         }
 

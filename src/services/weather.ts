@@ -21,6 +21,7 @@ interface GeocodingResponse {
 
 interface ForecastResponse {
   current: {
+    time?: string;
     temperature_2m: number;
     relative_humidity_2m: number;
     apparent_temperature: number;
@@ -33,6 +34,11 @@ interface ForecastResponse {
     precipitation_probability_max: number[];
     sunrise: string[];
     sunset: string[];
+  };
+  hourly?: {
+    time: string[];
+    temperature_2m: number[];
+    weather_code: number[];
   };
 }
 
@@ -94,6 +100,15 @@ export interface WeatherSnapshot {
   condition: string;
 }
 
+export interface HourlyWeatherSlot {
+  id: string;
+  timeLabel: string;
+  kind: "weather" | "sunrise" | "sunset";
+  weatherCode: number;
+  temperatureC?: number;
+  isNight?: boolean;
+}
+
 export interface DetailedWeather {
   city: string;
   country: string;
@@ -107,12 +122,53 @@ export interface DetailedWeather {
   rainChancePercent: number;
   sunrise: string;
   sunset: string;
+  hourlySummary: string;
+  hourlySlots: HourlyWeatherSlot[];
   spokenReport: string;
 }
 
 function titleCaseCondition(code: number): string {
   const raw = conditionText(code);
   return raw.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function format12Hour(isoLocal: string): string {
+  const timePart = isoLocal.split("T")[1] ?? "";
+  const [hStr, mStr] = timePart.split(":");
+  const h24 = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h24) || Number.isNaN(m)) return timePart;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
+function toLocalMinutesKey(isoLocal: string): number {
+  // Format: YYYY-MM-DDTHH:MM -> comparable integer minutes for sorting
+  const [datePart, timePart] = isoLocal.split("T");
+  if (!datePart || !timePart) return 0;
+  const [y, mo, d] = datePart.split("-").map(Number);
+  const [h, mi] = timePart.split(":").map(Number);
+  return Date.UTC(y, (mo || 1) - 1, d || 1, h || 0, mi || 0) / 60000;
+}
+
+function buildHourlySummary(codes: number[], lowC: number): string {
+  const upcoming = codes.slice(0, 6);
+  let lead = "Clear skies expected.";
+  if (upcoming.some((c) => c >= 95)) {
+    lead = "Thunderstorms likely early.";
+  } else if (upcoming.some((c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82))) {
+    lead = "Rain showers likely early.";
+  } else if (upcoming.some((c) => c >= 71 && c <= 77)) {
+    lead = "Snowfall expected early.";
+  } else if (upcoming.some((c) => c === 45 || c === 48)) {
+    lead = "Foggy conditions expected.";
+  } else if (upcoming.some((c) => c === 3)) {
+    lead = "Mostly cloudy skies.";
+  } else if (upcoming.some((c) => c === 2 || c === 1)) {
+    lead = "Partly cloudy skies.";
+  }
+  return `${lead} Low ${lowC}C.`;
 }
 
 export async function fetchDetailedWeather(city: string): Promise<DetailedWeather> {
@@ -143,8 +199,9 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
   const forecastRes = await fetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
       `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m` +
+      `&hourly=temperature_2m,weather_code` +
       `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` +
-      `&timezone=auto&forecast_days=1`,
+      `&timezone=auto&forecast_days=2`,
     { headers: { Accept: "application/json" } }
   );
   if (!forecastRes.ok) {
@@ -166,6 +223,77 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
   const spokenCondition = conditionText(current.weather_code);
   const condition = titleCaseCondition(current.weather_code);
 
+  // Build upcoming hourly slots + sunrise/sunset markers
+  const nowMinutes = current.time ? toLocalMinutesKey(current.time) : 0;
+  const hourlyTimes = forecast.hourly?.time ?? [];
+  const hourlyTemps = forecast.hourly?.temperature_2m ?? [];
+  const hourlyCodes = forecast.hourly?.weather_code ?? [];
+
+  const rawSlots: Array<{ sortMin: number; slot: HourlyWeatherSlot }> = [];
+  const pickedCodes: number[] = [];
+
+  for (let i = 0; i < hourlyTimes.length; i++) {
+    const tStr = hourlyTimes[i];
+    const tMin = toLocalMinutesKey(tStr);
+    if (nowMinutes > 0 && tMin < nowMinutes - 30) continue;
+    if (pickedCodes.length >= 24) break;
+
+    const code = hourlyCodes[i] ?? current.weather_code;
+    const hourNum = Number((tStr.split("T")[1] ?? "12").split(":")[0]);
+    pickedCodes.push(code);
+    rawSlots.push({
+      sortMin: tMin,
+      slot: {
+        id: `h-${tStr}`,
+        timeLabel: format12Hour(tStr),
+        kind: "weather",
+        weatherCode: code,
+        temperatureC: Math.round(hourlyTemps[i] ?? temperatureC),
+        isNight: hourNum < 6 || hourNum >= 19,
+      },
+    });
+  }
+
+  if (rawSlots.length > 0) {
+    const minWindow = rawSlots[0].sortMin;
+    const maxWindow = rawSlots[rawSlots.length - 1].sortMin;
+    for (const sr of daily.sunrise ?? []) {
+      const m = toLocalMinutesKey(sr);
+      if (m >= minWindow && m <= maxWindow) {
+        rawSlots.push({
+          sortMin: m,
+          slot: {
+            id: `sr-${sr}`,
+            timeLabel: format12Hour(sr),
+            kind: "sunrise",
+            weatherCode: 0,
+          },
+        });
+      }
+    }
+    for (const ss of daily.sunset ?? []) {
+      const m = toLocalMinutesKey(ss);
+      if (m >= minWindow && m <= maxWindow) {
+        rawSlots.push({
+          sortMin: m,
+          slot: {
+            id: `ss-${ss}`,
+            timeLabel: format12Hour(ss),
+            kind: "sunset",
+            weatherCode: 0,
+          },
+        });
+      }
+    }
+  }
+
+  rawSlots.sort((a, b) => a.sortMin - b.sortMin);
+  const hourlySlots = rawSlots.map((item) => item.slot);
+  const hourlySummary = buildHourlySummary(
+    pickedCodes.length > 0 ? pickedCodes : [current.weather_code],
+    lowC
+  );
+
   const spokenReport = `Here is today's weather report for ${resolvedCity}. The current temperature is ${temperatureC} degrees Celsius, and the condition is ${spokenCondition}. It feels like ${feelsLikeC} degrees. Today's high is ${highC} degrees and low is ${lowC} degrees Celsius. The maximum chance of rain is ${rainChancePercent} percent. Humidity is ${humidityPercent} percent. Wind speed is ${windKmh} kilometres per hour. Sunrise is at ${sunrise} and sunset is at ${sunset}.`;
 
   return {
@@ -181,6 +309,8 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
     rainChancePercent,
     sunrise,
     sunset,
+    hourlySummary,
+    hourlySlots,
     spokenReport,
   };
 }
