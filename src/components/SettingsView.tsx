@@ -184,6 +184,16 @@ export function SettingsView({
     CallingAccountStore.isRegistered()
   );
 
+  useEffect(() => {
+    const refreshAccount = () => setAccountEnabled(CallingAccountStore.isRegistered());
+    window.addEventListener("focus", refreshAccount);
+    document.addEventListener("visibilitychange", refreshAccount);
+    return () => {
+      window.removeEventListener("focus", refreshAccount);
+      document.removeEventListener("visibilitychange", refreshAccount);
+    };
+  }, []);
+
   const [profileName, setProfileName] = useState<string>(
     () => localStorage.getItem(PREF_PROFILE_NAME_KEY) || "Budiarti Ramlan"
   );
@@ -722,7 +732,7 @@ export function SettingsView({
           <SettingsNavRow
             icon={<Mic className="h-[18px] w-[18px]" />}
             label="Voice"
-            onClick={() => onToast("Coming soon")}
+            onClick={() => onNavigate({ kind: "voice-settings" })}
           />
         </section>
 
