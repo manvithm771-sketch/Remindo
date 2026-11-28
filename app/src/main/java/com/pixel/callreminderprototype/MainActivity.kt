@@ -338,7 +338,7 @@ class MainActivity : Activity() {
                     ))
                 }
                 old.forEach { previous ->
-                    if (next.none { it.id == previous.id && it.enabled }) AutomationStore.cancel(this@MainActivity, previous.id)
+                    if (next.none { it.id == previous.id }) AutomationStore.delete(this@MainActivity, previous.id)
                 }
                 next.forEach { AutomationStore.save(this@MainActivity, it) }
                 getAutomations()
