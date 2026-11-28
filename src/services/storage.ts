@@ -29,8 +29,6 @@ declare global {
       registerCallingAccount(): boolean;
       isCallingAccountEnabled(): boolean;
       openVoicePicker(): boolean;
-      isCallingAccountEnabled(): boolean;
-      openVoicePicker(): boolean;
     };
   }
 }
