@@ -375,7 +375,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun isCallingAccountEnabled(): Boolean =
-            telecom.getPhoneAccount(accountHandle)?.isEnabled == true
+            telecom.callCapablePhoneAccounts.contains(accountHandle)
 
         @JavascriptInterface
         fun openVoicePicker(): Boolean {
