@@ -387,8 +387,17 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun isCallingAccountEnabled(): Boolean =
-            telecom.callCapablePhoneAccounts.contains(accountHandle)
+        fun isCallingAccountEnabled(): Boolean {
+            return try {
+                telecom.callCapablePhoneAccounts.contains(accountHandle)
+            } catch (_: SecurityException) {
+                // Some Android builds restrict this Telecom status query.
+                // Do not let it prevent the React Settings screen from rendering.
+                false
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         @JavascriptInterface
         fun openVoicePicker(): Boolean {
