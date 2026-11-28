@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +45,10 @@ class MainActivity : Activity() {
         window.statusBarColor = android.graphics.Color.rgb(15, 15, 16)
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
         hideSystemNavigationBar()
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
 
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
@@ -78,6 +83,14 @@ class MainActivity : Activity() {
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): android.webkit.WebResourceResponse? {
+                    val requestUrl = request?.url ?: return null
+                    return assetLoader.shouldInterceptRequest(requestUrl)
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -95,7 +108,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(webView)
-        webView.loadUrl("file:///android_asset/www/index.html")
+        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
 
         val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
         if (!setupPrefs.getBoolean("calling_account_setup_opened", false)) {
