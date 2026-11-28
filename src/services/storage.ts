@@ -12,6 +12,38 @@ const WEATHER_KEY = "call_reminder_weather_prefs";
 const VOICE_KEY = "call_reminder_voice_settings";
 const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
 
+declare global {
+  interface Window {
+    RemindoNative?: {
+      getReminders(): string;
+      replaceReminders(raw: string): string;
+      getAutomations(): string;
+      replaceAutomations(raw: string): string;
+      getWeatherSettings(): string;
+      saveWeatherSettings(raw: string): string;
+      getVoiceSettings(): string;
+      saveVoiceSettings(raw: string): string;
+      requestIncomingCall(title: string, spokenMessage: string): boolean;
+      testWeatherCall(city: string): boolean;
+      openCallingAccounts(): boolean;
+      registerCallingAccount(): boolean;
+    };
+  }
+}
+
+function nativeJson<T>(method: (() => string) | undefined, fallback: T): T {
+  try {
+    const raw = method?.();
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function isNativeAndroid(): boolean {
+  return typeof window !== "undefined" && Boolean(window.RemindoNative);
+}
+
 function safeParse<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
   try {
@@ -38,7 +70,7 @@ export function advanceOccurrence(timeMillis: number, repeat: RepeatMode, now = 
 
 export const ReminderStore = {
   all(): ReminderItem[] {
-    const items = safeParse<ReminderItem[]>(localStorage.getItem(REMINDERS_KEY), []);
+    const items = typeof window !== "undefined" && window.RemindoNative\n      ? nativeJson<ReminderItem[]>(() => window.RemindoNative!.getReminders(), [])\n      : safeParse<ReminderItem[]>(localStorage.getItem(REMINDERS_KEY), []);
     if (!Array.isArray(items)) return [];
     return items.map((item) => ({
       id: String(item.id ?? ""),
@@ -52,7 +84,7 @@ export const ReminderStore = {
   },
 
   saveAll(items: ReminderItem[]): void {
-    localStorage.setItem(REMINDERS_KEY, JSON.stringify(items));
+    if (isNativeAndroid()) window.RemindoNative!.replaceReminders(JSON.stringify(items));\n    else localStorage.setItem(REMINDERS_KEY, JSON.stringify(items));
   },
 
   save(item: ReminderItem): ReminderItem[] {
@@ -115,7 +147,7 @@ export const AutomationStore = {
   TYPE_WEATHER: "WEATHER" as const,
 
   all(): AutomationItem[] {
-    const items = safeParse<AutomationItem[]>(localStorage.getItem(AUTOMATIONS_KEY), []);
+    const items = typeof window !== "undefined" && window.RemindoNative\n      ? nativeJson<AutomationItem[]>(() => window.RemindoNative!.getAutomations(), [])\n      : safeParse<AutomationItem[]>(localStorage.getItem(AUTOMATIONS_KEY), []);
     if (!Array.isArray(items)) return [];
     return items.map((item) => ({
       id: String(item.id ?? ""),
@@ -146,7 +178,7 @@ export const AutomationStore = {
   },
 
   persist(items: AutomationItem[]): void {
-    localStorage.setItem(AUTOMATIONS_KEY, JSON.stringify(items));
+    if (isNativeAndroid()) window.RemindoNative!.replaceAutomations(JSON.stringify(items));\n    else localStorage.setItem(AUTOMATIONS_KEY, JSON.stringify(items));
   },
 
   save(item: AutomationItem): AutomationItem[] {
@@ -193,7 +225,7 @@ export const AutomationStore = {
 
 export const WeatherSettingsStore = {
   get(): WeatherSettings {
-    const parsed = safeParse<Partial<WeatherSettings>>(localStorage.getItem(WEATHER_KEY), {});
+    const parsed = typeof window !== "undefined" && window.RemindoNative\n      ? nativeJson<Partial<WeatherSettings>>(() => window.RemindoNative!.getWeatherSettings(), {})\n      : safeParse<Partial<WeatherSettings>>(localStorage.getItem(WEATHER_KEY), {});
     return {
       city: String(parsed.city ?? ""),
       language: String(parsed.language ?? "en"),
@@ -202,13 +234,13 @@ export const WeatherSettingsStore = {
   },
 
   save(settings: WeatherSettings): void {
-    localStorage.setItem(WEATHER_KEY, JSON.stringify(settings));
+    if (isNativeAndroid()) window.RemindoNative!.saveWeatherSettings(JSON.stringify(settings));\n    else localStorage.setItem(WEATHER_KEY, JSON.stringify(settings));
   },
 };
 
 export const VoiceSettingsStore = {
   get(): VoiceSettings {
-    const parsed = safeParse<Partial<VoiceSettings>>(localStorage.getItem(VOICE_KEY), {});
+    const parsed = typeof window !== "undefined" && window.RemindoNative\n      ? nativeJson<Partial<VoiceSettings>>(() => window.RemindoNative!.getVoiceSettings(), {})\n      : safeParse<Partial<VoiceSettings>>(localStorage.getItem(VOICE_KEY), {});
     return {
       voiceName: parsed.voiceName ?? null,
       voiceLabel: String(parsed.voiceLabel ?? "Automatic device voice"),
@@ -216,7 +248,7 @@ export const VoiceSettingsStore = {
   },
 
   save(settings: VoiceSettings): void {
-    localStorage.setItem(VOICE_KEY, JSON.stringify(settings));
+    if (isNativeAndroid()) window.RemindoNative!.saveVoiceSettings(JSON.stringify(settings));\n    else localStorage.setItem(VOICE_KEY, JSON.stringify(settings));
   },
 };
 
