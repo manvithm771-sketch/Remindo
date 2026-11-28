@@ -155,6 +155,7 @@ function SettingsNavRow({
 export function SettingsView({
   screen,
   weatherSettings,
+  voiceSettings,
   onNavigate,
   onSaveWeather,
   onTriggerCall,
@@ -163,10 +164,35 @@ export function SettingsView({
   const [city, setCity] = useState(weatherSettings.city);
   const [weatherEnabled, setWeatherEnabled] = useState(weatherSettings.enabled);
   const [testingWeather, setTestingWeather] = useState(false);
+  const [voiceLabel, setVoiceLabel] = useState(voiceSettings.voiceLabel);
+
+  useEffect(() => {
+    setVoiceLabel(voiceSettings.voiceLabel);
+    const refreshVoice = () => {
+      try {
+        const raw = window.RemindoNative?.getVoiceSettings();
+        if (raw) setVoiceLabel((JSON.parse(raw) as VoiceSettings).voiceLabel);
+      } catch {
+        // Keep the last known label if Android voice settings cannot be read.
+      }
+    };
+    window.addEventListener("remindo-voice-updated", refreshVoice);
+    return () => window.removeEventListener("remindo-voice-updated", refreshVoice);
+  }, [voiceSettings.voiceLabel]);
 
   const [accountEnabled, setAccountEnabled] = useState(() =>
     CallingAccountStore.isRegistered()
   );
+
+  useEffect(() => {
+    const refreshAccount = () => setAccountEnabled(CallingAccountStore.isRegistered());
+    window.addEventListener("focus", refreshAccount);
+    document.addEventListener("visibilitychange", refreshAccount);
+    return () => {
+      window.removeEventListener("focus", refreshAccount);
+      document.removeEventListener("visibilitychange", refreshAccount);
+    };
+  }, []);
 
   const [profileName, setProfileName] = useState<string>(
     () => localStorage.getItem(PREF_PROFILE_NAME_KEY) || "Budiarti Ramlan"
@@ -175,7 +201,7 @@ export function SettingsView({
     () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || "@budiarti12"
   );
   const [profileAvatar, setProfileAvatar] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "/settings-avatar.png"
+    () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "./settings-avatar.png"
   );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [draftName, setDraftName] = useState(profileName);
@@ -392,20 +418,28 @@ export function SettingsView({
       <div className="flex min-h-[calc(100vh-80px)] flex-col bg-[#0F0F10]">
         <SettingsSubHeader
           title="Voice"
-          subtitle="Voice preferences"
-          onBack={() => onNavigate({ kind: "settings" })}
+          subtitle="Choose an installed offline English voice for spoken reminders."
+          onBack={() => onNavigate({ kind: "general-settings" })}
         />
-
         <main className="mx-auto w-full max-w-md flex-1 px-4 pt-4 pb-28">
-          <div className="flex flex-col items-center justify-center rounded-[20px] bg-[#1C1C1E] px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242426] text-[#BAFB1D]">
-              <Mic className="h-5 w-5" />
-            </div>
-            <p className="mt-4 text-lg font-semibold text-white">Coming soon</p>
-            <p className="mt-1.5 text-sm text-[#8E8E93]">
-              Voice selection and customization will be available soon.
+          <section className="rounded-[20px] bg-[#1C1C1E] p-5">
+            <p className="text-xs font-semibold tracking-wide text-[#8E8E93]">CURRENT VOICE</p>
+            <p className="mt-2 text-base font-semibold text-white">{voiceLabel}</p>
+            <p className="mt-2 text-xs leading-relaxed text-[#8E8E93]">
+              Voice choices come from your phone's installed offline text-to-speech voices.
+              Preview a voice before saving it.
             </p>
-          </div>
+          </section>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.RemindoNative) window.RemindoNative.openVoicePicker();
+              else onToast("Voice selection is available in the Android app.");
+            }}
+            className="mt-4 min-h-[50px] w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#111112]"
+          >
+            Choose and preview voices
+          </button>
         </main>
       </div>
     );
@@ -415,11 +449,11 @@ export function SettingsView({
     const steps = [
       {
         title: "1. Register the reminder account",
-        desc: "Enable this app's local reminder-call provider in your browser session.",
+        desc: "Register the Android reminder-call provider, then enable it in system Calling Accounts.",
       },
       {
         title: "2. Allow browser notifications",
-        desc: "Grant notification permission so scheduled reminder calls can alert you.",
+        desc: "Android schedules reminder alerts with AlarmManager, including when the app is closed.",
       },
       {
         title: "3. Verify “Call Reminder – Reminder Alerts”",
@@ -434,15 +468,18 @@ export function SettingsView({
     ];
 
     const handleEnableAccount = async () => {
+      if (window.RemindoNative) {
+        window.RemindoNative.registerCallingAccount();
+        onToast("Android Calling Accounts opened. Enable “Call Reminder – Reminder Alerts”, then return here.");
+        return;
+      }
       CallingAccountStore.setRegistered(true);
       setAccountEnabled(true);
-      if (typeof window !== "undefined" && "Notification" in window) {
-        if (Notification.permission === "default") {
-          try {
-            await Notification.requestPermission();
-          } catch {
-            // Continue gracefully
-          }
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        try {
+          await Notification.requestPermission();
+        } catch {
+          // Continue gracefully
         }
       }
       onToast("Reminder call account enabled.");
@@ -483,9 +520,11 @@ export function SettingsView({
             onClick={handleEnableAccount}
             className="min-h-[50px] w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#111112] transition-opacity hover:opacity-95"
           >
-            {accountEnabled
-              ? "Reminder account enabled"
-              : "Register reminder call account"}
+            {window.RemindoNative
+              ? "Register account and open Android settings"
+              : accountEnabled
+                ? "Reminder account enabled"
+                : "Enable reminder call alerts"}
           </button>
 
           <button
@@ -693,7 +732,7 @@ export function SettingsView({
           <SettingsNavRow
             icon={<Mic className="h-[18px] w-[18px]" />}
             label="Voice"
-            onClick={() => onToast("Coming soon")}
+            onClick={() => onNavigate({ kind: "voice-settings" })}
           />
         </section>
 
