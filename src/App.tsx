@@ -90,8 +90,16 @@ export function App() {
   );
 
   const handleTriggerCall = useCallback((payload: IncomingCallPayload) => {
+    if (typeof window !== "undefined" && window.RemindoNative) {
+      const started = window.RemindoNative.requestIncomingCall(
+        payload.title,
+        payload.spokenMessage
+      );
+      if (!started) showToast("Android could not start the reminder call. Check Calling Accounts setup.");
+      return;
+    }
     setActiveCall(payload);
-  }, []);
+  }, [showToast]);
 
   useCallScheduler({
     reminders,
