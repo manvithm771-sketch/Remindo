@@ -191,7 +191,7 @@ export function SettingsView({
     () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || "@budiarti12"
   );
   const [profileAvatar, setProfileAvatar] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "/settings-avatar.png"
+    () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "./settings-avatar.png"
   );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [draftName, setDraftName] = useState(profileName);
