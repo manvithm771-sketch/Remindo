@@ -24,3 +24,15 @@ android {
         jvmTarget = "17"
     }
 }
+
+
+// Bundle the React/Vite frontend inside the APK. GitHub Actions builds dist/
+// before Gradle runs; the APK then loads it from app/src/main/assets/www.
+val copyReactWebApp by tasks.registering(Copy::class) {
+    from(rootProject.layout.projectDirectory.dir("dist"))
+    into(layout.projectDirectory.dir("src/main/assets/www"))
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(copyReactWebApp)
+}
