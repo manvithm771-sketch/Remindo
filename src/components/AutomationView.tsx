@@ -312,7 +312,7 @@ export function AutomationView({
 
             <div className="mt-3 flex items-center gap-3.5">
               <img
-                src="/automation-assets/weather-sun-cloud.png"
+                src="./automation-assets/weather-sun-cloud.png"
                 alt=""
                 className="h-[62px] w-auto shrink-0 object-contain"
               />
@@ -342,7 +342,7 @@ export function AutomationView({
 
               <div className="my-3 flex h-[88px] w-full items-center justify-center">
                 <img
-                  src="/automation-assets/tablets-only.png"
+                  src="./automation-assets/tablets-only.png"
                   alt="Tablets"
                   className="max-h-[76px] w-auto object-contain"
                 />
@@ -376,7 +376,7 @@ export function AutomationView({
 
               <div className="my-3 flex h-[88px] w-full items-center justify-center">
                 <img
-                  src="/automation-assets/auto-reminder-gear.png"
+                  src="./automation-assets/auto-reminder-gear.png"
                   alt="Auto Reminders"
                   className="h-[84px] w-auto object-contain"
                 />
@@ -399,7 +399,7 @@ export function AutomationView({
         >
           <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center">
             <img
-              src="/automation-assets/hydration-drop.png"
+              src="./automation-assets/hydration-drop.png"
               alt="Hydration"
               className="max-h-[72px] w-auto object-contain"
             />
