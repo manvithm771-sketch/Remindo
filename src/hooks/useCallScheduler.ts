@@ -62,6 +62,10 @@ export function useCallScheduler({
   };
 
   useEffect(() => {
+    // Android AlarmManager owns scheduling in the APK. Browser timers are only
+    // used when the React frontend runs outside the Android host.
+    if (typeof window !== "undefined" && window.RemindoNative) return;
+
     const tick = () => {
       const {
         reminders: currentReminders,

@@ -29,6 +29,16 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
         private const val ACTION_WEATHER = "com.pixel.callreminderprototype.WEATHER_CALL"
         private const val TAG = "WeatherBriefing"
 
+        fun cancelScheduled(context: Context) {
+            val intent = Intent(context, WeatherAlarmReceiver::class.java).setAction(ACTION_WEATHER)
+            val pending = PendingIntent.getBroadcast(
+                context, 8021, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            context.getSystemService(AlarmManager::class.java)?.cancel(pending)
+            pending.cancel()
+        }
+
         fun scheduleNext(context: Context) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (!prefs.getBoolean(KEY_ENABLED, false)) return

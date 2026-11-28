@@ -12,6 +12,31 @@ on:
       - "gradle.properties"
       - "gradle/**"
       - "app/**"
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - "postcss.config.*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-apk.yml"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - "app/**"
+      - "src/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - "postcss.config.*"
 
 permissions:
   contents: write
@@ -20,11 +45,23 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install React dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build React frontend
+        run: npm run build
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -55,6 +92,7 @@ jobs:
           retention-days: 14
 
       - name: Publish APK to GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
