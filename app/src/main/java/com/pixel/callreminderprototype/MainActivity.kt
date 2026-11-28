@@ -104,9 +104,8 @@ class MainActivity : Activity() {
     private fun hideSystemNavigationBar() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and
-            (android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -301,7 +300,8 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getVoiceSettings(): String {
             val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-            return JSONObject().put("voiceName", prefs.getString("english_voice_name", JSONObject.NULL))
+            val voiceName = prefs.getString("english_voice_name", null)
+            return JSONObject().put("voiceName", voiceName ?: JSONObject.NULL)
                 .put("voiceLabel", prefs.getString("english_voice_label", "Automatic device voice") ?: "Automatic device voice")
                 .toString()
         }
