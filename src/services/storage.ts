@@ -27,6 +27,8 @@ declare global {
       testWeatherCall(city: string): boolean;
       openCallingAccounts(): boolean;
       registerCallingAccount(): boolean;
+      isCallingAccountEnabled(): boolean;
+      openVoicePicker(): boolean;
     };
   }
 }
@@ -266,6 +268,7 @@ export const VoiceSettingsStore = {
 
 export const CallingAccountStore = {
   isRegistered(): boolean {
+    if (isNativeAndroid()) return window.RemindoNative!.isCallingAccountEnabled();
     return localStorage.getItem(CALL_ALERT_ENABLED_KEY) === "true";
   },
 
