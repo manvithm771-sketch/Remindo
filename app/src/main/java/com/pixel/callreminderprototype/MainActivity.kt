@@ -1,6 +1,7 @@
 package com.pixel.callreminderprototype
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +9,7 @@ import android.os.Bundle
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -15,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -145,6 +148,83 @@ class MainActivity : Activity() {
             webView.destroy()
         }
         super.onDestroy()
+    }
+
+
+    private fun showVoicePicker() {
+        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+        val engine = TextToSpeech(this) { status ->
+            runOnUiThread {
+                if (status != TextToSpeech.SUCCESS) {
+                    Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
+                    engineShutdownFallback()
+                    return@runOnUiThread
+                }
+                val voices = engine.voices
+                    ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                    ?.sortedWith(compareBy<android.speech.tts.Voice> { it.locale.country }.thenBy { it.name })
+                    .orEmpty()
+                if (voices.isEmpty()) {
+                    Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
+                    engine.shutdown()
+                    return@runOnUiThread
+                }
+                val labels = voices.mapIndexed { index, voice ->
+                    val country = voice.locale.getDisplayCountry(Locale.ENGLISH)
+                        .ifBlank { voice.locale.toLanguageTag() }
+                    val sameCountryBefore = voices.take(index).count { it.locale.country == voice.locale.country }
+                    "English ($country) · Voice ${sameCountryBefore + 1}"
+                }.toTypedArray()
+                var selectedIndex = voices.indexOfFirst {
+                    it.name == prefs.getString("english_voice_name", null)
+                }.let { if (it >= 0) it else 0 }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Choose an English voice")
+                    .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
+                    .setNeutralButton("Preview", null)
+                    .setPositiveButton("Use selected voice", null)
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        val voice = voices[selectedIndex]
+                        val result = engine.setLanguage(voice.locale)
+                        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            Toast.makeText(this, "This voice is not available for playback.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            engine.voice = voice
+                            engine.setSpeechRate(0.92f)
+                            engine.setPitch(1.0f)
+                            engine.speak(
+                                "Hello boss. This is a preview of this English voice. Your reminders will be spoken using this voice.",
+                                TextToSpeech.QUEUE_FLUSH, null, "voice-picker-preview"
+                            )
+                        }
+                    }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val voice = voices[selectedIndex]
+                        prefs.edit()
+                            .putString("english_voice_name", voice.name)
+                            .putString("english_voice_label", labels[selectedIndex])
+                            .apply()
+                        webView.evaluateJavascript(
+                            "window.dispatchEvent(new Event('remindo-voice-updated'))", null
+                        )
+                        engine.stop()
+                        dialog.dismiss()
+                    }
+                }
+                dialog.setOnDismissListener {
+                    engine.stop()
+                    engine.shutdown()
+                }
+                dialog.show()
+            }
+        }
+    }
+
+    private fun engineShutdownFallback() {
+        // TextToSpeech initialization failure is already reported to the user.
     }
 
     private fun registerAccount(openSettings: Boolean) {
@@ -295,6 +375,16 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "Unable to save weather settings").toString()
             }
+        }
+
+        @JavascriptInterface
+        fun isCallingAccountEnabled(): Boolean =
+            telecom.getPhoneAccount(accountHandle)?.isEnabled == true
+
+        @JavascriptInterface
+        fun openVoicePicker(): Boolean {
+            runOnUiThread { showVoicePicker() }
+            return true
         }
 
         @JavascriptInterface
