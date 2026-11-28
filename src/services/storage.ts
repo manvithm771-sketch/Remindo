@@ -268,8 +268,20 @@ export const VoiceSettingsStore = {
 
 export const CallingAccountStore = {
   isRegistered(): boolean {
-    if (isNativeAndroid()) return window.RemindoNative!.isCallingAccountEnabled();
-    return localStorage.getItem(CALL_ALERT_ENABLED_KEY) === "true";
+    if (isNativeAndroid()) {
+      try {
+        return window.RemindoNative!.isCallingAccountEnabled();
+      } catch {
+        // A device may restrict Telecom account-status queries.
+        // Settings must still render when that status is unavailable.
+        return false;
+      }
+    }
+    try {
+      return localStorage.getItem(CALL_ALERT_ENABLED_KEY) === "true";
+    } catch {
+      return false;
+    }
   },
 
   setRegistered(enabled: boolean): void {
