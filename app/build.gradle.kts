@@ -36,3 +36,7 @@ val copyReactWebApp by tasks.registering(Copy::class) {
 tasks.named("preBuild").configure {
     dependsOn(copyReactWebApp)
 }
+
+dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
+}
