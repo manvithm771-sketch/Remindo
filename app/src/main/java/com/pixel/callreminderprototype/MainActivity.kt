@@ -314,6 +314,68 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getTodos(): String = DurableJsonStore.read(this@MainActivity, "todos", "[]")
+
+        @JavascriptInterface
+        fun replaceTodos(raw: String): String {
+            return try {
+                val parsed = JSONArray(raw)
+                val normalized = JSONArray()
+                for (i in 0 until parsed.length()) {
+                    val item = parsed.getJSONObject(i)
+                    val id = item.optString("id").trim()
+                    val title = item.optString("title").trim()
+                    if (id.isNotBlank() && title.isNotBlank()) {
+                        normalized.put(JSONObject().apply {
+                            put("id", id)
+                            put("title", title)
+                            put("completed", item.optBoolean("completed", false))
+                            put("createdAt", item.optLong("createdAt", System.currentTimeMillis()))
+                            if (item.has("dueAt") && !item.isNull("dueAt")) put("dueAt", item.optLong("dueAt"))
+                        })
+                    }
+                }
+                DurableJsonStore.write(this@MainActivity, "todos", normalized.toString())
+                getTodos()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save tasks").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun getCallHistory(): String = DurableJsonStore.read(this@MainActivity, "call-history", "[]")
+
+        @JavascriptInterface
+        fun replaceCallHistory(raw: String): String {
+            return try {
+                val parsed = JSONArray(raw)
+                val normalized = JSONArray()
+                val start = (parsed.length() - 200).coerceAtLeast(0)
+                for (i in start until parsed.length()) {
+                    val item = parsed.getJSONObject(i)
+                    val id = item.optString("id").trim()
+                    if (id.isNotBlank()) {
+                        normalized.put(JSONObject().apply {
+                            put("id", id)
+                            put("title", item.optString("title", "Reminder"))
+                            put("message", item.optString("message", ""))
+                            put("source", item.optString("source", "reminder"))
+                            put("status", item.optString("status", "ringing"))
+                            put("calledAt", item.optLong("calledAt", System.currentTimeMillis()))
+                            if (item.has("durationSeconds") && !item.isNull("durationSeconds")) {
+                                put("durationSeconds", item.optLong("durationSeconds").coerceAtLeast(0))
+                            }
+                        })
+                    }
+                }
+                DurableJsonStore.write(this@MainActivity, "call-history", normalized.toString())
+                getCallHistory()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save call history").toString()
+            }
+        }
+
+        @JavascriptInterface
         fun getAutomations(): String = JSONArray().also { array ->
             AutomationStore.all(this@MainActivity).forEach { item ->
                 array.put(JSONObject().apply {
