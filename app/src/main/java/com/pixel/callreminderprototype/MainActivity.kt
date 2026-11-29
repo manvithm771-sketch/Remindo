@@ -314,7 +314,17 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun getTodos(): String = DurableJsonStore.read(this@MainActivity, "todos", "[]")
+        fun getTodos(): String = JSONArray().also { array ->
+            TodoStore.all(this@MainActivity).forEach { item ->
+                array.put(JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("completed", item.completed)
+                    put("createdAt", item.createdAt)
+                    if (item.dueAt != null) put("dueAt", item.dueAt)
+                })
+            }
+        }.toString()
 
         @JavascriptInterface
         fun replaceTodos(raw: String): String {
