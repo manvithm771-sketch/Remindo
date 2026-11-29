@@ -35,13 +35,18 @@ data class AutomationItem(
 object AutomationStore {
     private const val PREFS = "pixel_daily_automations"
     private const val KEY_ITEMS = "items"
+    private const val DATA_FILE = "automations"
 
     const val TYPE_REMINDER = "REMINDER"
     const val TYPE_WEATHER = "WEATHER"
 
     fun all(context: Context): MutableList<AutomationItem> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ITEMS, "[]") ?: "[]"
+        if (!DurableJsonStore.exists(context, DATA_FILE)) {
+            val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ITEMS, "[]") ?: "[]"
+            if (legacy != "[]") DurableJsonStore.write(context, DATA_FILE, legacy)
+        }
+        val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
         val result = mutableListOf<AutomationItem>()
         try {
             val array = JSONArray(raw)
@@ -204,9 +209,6 @@ object AutomationStore {
                 }
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_ITEMS, array.toString())
-            .apply()
+        DurableJsonStore.write(context, DATA_FILE, array.toString())
     }
 }
