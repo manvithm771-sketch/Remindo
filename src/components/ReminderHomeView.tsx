@@ -33,7 +33,7 @@ export function ReminderHomeView({
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 pt-10 pb-3 md:px-8">
         <h1 className="flex items-center">
           <img
-            src="/remindo-wordmark.png"
+            src="./remindo-wordmark.png"
             alt="ReminDO"
             className="h-[34px] w-auto object-contain object-left"
           />
