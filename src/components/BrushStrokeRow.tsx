@@ -21,7 +21,7 @@ export function BrushStrokeRow({
       {showSerialNumber &&
         (hasCircleImage ? (
           <img
-            src={`/brush-strokes/circle-${index + 1}.png`}
+            src={`./brush-strokes/circle-${index + 1}.png`}
             alt={`${index + 1}`}
             className="h-[30px] w-[30px] shrink-0 object-contain"
           />
@@ -33,7 +33,7 @@ export function BrushStrokeRow({
 
       <div className="relative flex min-h-[68px] flex-1 items-center px-6 py-3.5">
         <img
-          src={`/brush-strokes/brush-${assetIndex}.png`}
+          src={`./brush-strokes/brush-${assetIndex}.png`}
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
