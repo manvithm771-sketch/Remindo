@@ -7,7 +7,6 @@ import type {
   CallHistoryItem,
   TodoItem,
   TabId,
-  VoiceSettings,
   WeatherSettings,
 } from "./types/reminder";
 import {
@@ -15,7 +14,6 @@ import {
   CallHistoryStore,
   ReminderStore,
   TodoStore,
-  VoiceSettingsStore,
   WeatherSettingsStore,
 } from "./services/storage";
 import { useCallScheduler } from "./hooks/useCallScheduler";
@@ -71,9 +69,6 @@ export function App() {
   );
   const [weatherSettings, setWeatherSettings] = useState<WeatherSettings>(() =>
     WeatherSettingsStore.get()
-  );
-  const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(() =>
-    VoiceSettingsStore.get()
   );
   const [activeCall, setActiveCall] = useState<IncomingCallPayload | null>(
     null
