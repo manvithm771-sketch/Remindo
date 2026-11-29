@@ -210,7 +210,7 @@ export function TodoTaskCard({
         <div className="relative z-10 flex min-h-[76px] flex-col justify-center px-3.5 py-2.5">
           <div className="relative flex min-h-[54px] items-end justify-between gap-3 px-4 py-2.5">
             <img
-              src={`/brush-strokes/brush-${assetIndex}.png`}
+              src={`./brush-strokes/brush-${assetIndex}.png`}
               alt=""
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
