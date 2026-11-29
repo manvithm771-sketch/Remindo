@@ -48,8 +48,8 @@ export function BottomNav({ selectedTab, onSelectTab }: BottomNavProps) {
                   aria-hidden="true"
                   className="inline-block h-[22px] w-[26px] shrink-0 bg-current"
                   style={{
-                    WebkitMaskImage: "url('/automation-nodes-icon.png')",
-                    maskImage: "url('/automation-nodes-icon.png')",
+                    WebkitMaskImage: "url('./automation-nodes-icon.png')",
+                    maskImage: "url('./automation-nodes-icon.png')",
                     WebkitMaskSize: "contain",
                     maskSize: "contain",
                     WebkitMaskRepeat: "no-repeat",
