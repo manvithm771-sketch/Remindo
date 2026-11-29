@@ -5,6 +5,7 @@ import type {
   IncomingCallPayload,
   ReminderItem,
   CallHistoryItem,
+  TodoItem,
   TabId,
   VoiceSettings,
   WeatherSettings,
@@ -13,6 +14,7 @@ import {
   AutomationStore,
   CallHistoryStore,
   ReminderStore,
+  TodoStore,
   VoiceSettingsStore,
   WeatherSettingsStore,
 } from "./services/storage";
@@ -28,7 +30,10 @@ import { AutomationEditorView } from "./components/AutomationEditorView";
 import { AutomationItemEditorView } from "./components/AutomationItemEditorView";
 import { WeatherReportView } from "./components/WeatherReportView";
 import { AddWeatherView } from "./components/AddWeatherView";
-import { SettingsView } from "./components/SettingsView";
+import { TodoListView } from "./components/TodoListView";
+import { TodoEditorView } from "./components/TodoEditorView";
+import { TodoCalendarView } from "./components/TodoCalendarView";
+import { TodoProgressView } from "./components/TodoProgressView";
 import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
 
 function resolveTab(screen: ActiveScreen): TabId {
@@ -60,6 +65,7 @@ export function App() {
   const [callHistory, setCallHistory] = useState<CallHistoryItem[]>(() =>
     CallHistoryStore.all()
   );
+  const [todos, setTodos] = useState<TodoItem[]>(() => TodoStore.all());
   const [automations, setAutomations] = useState<AutomationItem[]>(() =>
     AutomationStore.all()
   );
@@ -118,6 +124,9 @@ export function App() {
   const selectedTab = resolveTab(screen);
   const showBottomNav =
     screen.kind !== "call-history" &&
+    screen.kind !== "todo-editor" &&
+    screen.kind !== "todo-calendar" &&
+    screen.kind !== "todo-progress" &&
     screen.kind !== "editor" &&
     screen.kind !== "detail" &&
     screen.kind !== "weather-report" &&
@@ -128,7 +137,7 @@ export function App() {
   const handleSelectTab = (tab: TabId) => {
     if (tab === "reminder") setScreen({ kind: "home" });
     else if (tab === "automation") setScreen({ kind: "automation" });
-    else setScreen({ kind: "settings" });
+    else setScreen({ kind: "todo" });
   };
 
   return (
@@ -153,6 +162,37 @@ export function App() {
             setScreen({ kind: "detail", item, index })
           }
         />
+      )}
+
+      {screen.kind === "todo" && (
+        <TodoListView
+          todos={todos}
+          onOpenAddTodo={() => setScreen({ kind: "todo-editor" })}
+          onOpenCalendar={() => setScreen({ kind: "todo-calendar" })}
+          onOpenProgress={() => setScreen({ kind: "todo-progress" })}
+          onCompleteTodo={(id) => setTodos(TodoStore.markCompleted(id))}
+          onMarkMissed={(id) => setTodos(TodoStore.markMissed(id))}
+        />
+      )}
+
+      {screen.kind === "todo-editor" && (
+        <TodoEditorView
+          onBack={() => setScreen({ kind: "todo" })}
+          onSave={(title, dueAt) => {
+            setTodos(TodoStore.add(title, dueAt));
+            showToast("Task added.");
+            setScreen({ kind: "todo" });
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {screen.kind === "todo-calendar" && (
+        <TodoCalendarView todos={todos} onBack={() => setScreen({ kind: "todo" })} />
+      )}
+
+      {screen.kind === "todo-progress" && (
+        <TodoProgressView todos={todos} onBack={() => setScreen({ kind: "todo" })} />
       )}
 
       {screen.kind === "call-history" && (
@@ -307,30 +347,7 @@ export function App() {
         />
       )}
 
-      {(screen.kind === "settings" ||
-        screen.kind === "general-settings" ||
-        screen.kind === "weather-settings" ||
-        screen.kind === "voice-settings" ||
-        screen.kind === "calling-setup" ||
-        screen.kind === "privacy" ||
-        screen.kind === "about") && (
-        <SettingsView
-          screen={screen}
-          weatherSettings={weatherSettings}
-          voiceSettings={voiceSettings}
-          onNavigate={setScreen}
-          onSaveWeather={(next) => {
-            WeatherSettingsStore.save(next);
-            setWeatherSettings(next);
-          }}
-          onSaveVoice={(next) => {
-            VoiceSettingsStore.save(next);
-            setVoiceSettings(next);
-          }}
-          onTriggerCall={handleTriggerCall}
-          onToast={showToast}
-        />
-      )}
+
 
       {showBottomNav && (
         <BottomNav selectedTab={selectedTab} onSelectTab={handleSelectTab} />
