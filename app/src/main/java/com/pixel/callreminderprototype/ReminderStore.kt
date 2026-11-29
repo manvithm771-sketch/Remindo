@@ -21,10 +21,15 @@ data class ReminderItem(
 object ReminderStore {
     private const val PREFS = "pixel_call_reminders"
     private const val KEY_ITEMS = "items"
+    private const val DATA_FILE = "reminders"
 
     fun all(context: Context): MutableList<ReminderItem> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ITEMS, "[]") ?: "[]"
+        if (!DurableJsonStore.exists(context, DATA_FILE)) {
+            val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ITEMS, "[]") ?: "[]"
+            if (legacy != "[]") DurableJsonStore.write(context, DATA_FILE, legacy)
+        }
+        val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
         val result = mutableListOf<ReminderItem>()
         try {
             val array = JSONArray(raw)
@@ -57,8 +62,7 @@ object ReminderStore {
                 put("description", item.description)
             })
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_ITEMS, array.toString()).apply()
+        DurableJsonStore.write(context, DATA_FILE, array.toString())
     }
 
     fun save(context: Context, item: ReminderItem) {
