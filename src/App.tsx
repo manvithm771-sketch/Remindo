@@ -4,12 +4,14 @@ import type {
   AutomationItem,
   IncomingCallPayload,
   ReminderItem,
+  CallHistoryItem,
   TabId,
   VoiceSettings,
   WeatherSettings,
 } from "./types/reminder";
 import {
   AutomationStore,
+  CallHistoryStore,
   ReminderStore,
   VoiceSettingsStore,
   WeatherSettingsStore,
@@ -17,6 +19,7 @@ import {
 import { useCallScheduler } from "./hooks/useCallScheduler";
 import { BottomNav } from "./components/BottomNav";
 import { ReminderHomeView } from "./components/ReminderHomeView";
+import { CallHistoryView } from "./components/CallHistoryView";
 import { RemindersListView } from "./components/RemindersListView";
 import { ReminderDetailView } from "./components/ReminderDetailView";
 import { ReminderEditorView } from "./components/ReminderEditorView";
@@ -46,13 +49,16 @@ function resolveTab(screen: ActiveScreen): TabId {
   ) {
     return "automation";
   }
-  return "settings";
+  return "todo";
 }
 
 export function App() {
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
   const [reminders, setReminders] = useState<ReminderItem[]>(() =>
     ReminderStore.all()
+  );
+  const [callHistory, setCallHistory] = useState<CallHistoryItem[]>(() =>
+    CallHistoryStore.all()
   );
   const [automations, setAutomations] = useState<AutomationItem[]>(() =>
     AutomationStore.all()
@@ -111,6 +117,7 @@ export function App() {
 
   const selectedTab = resolveTab(screen);
   const showBottomNav =
+    screen.kind !== "call-history" &&
     screen.kind !== "editor" &&
     screen.kind !== "detail" &&
     screen.kind !== "weather-report" &&
@@ -138,9 +145,20 @@ export function App() {
         <ReminderHomeView
           reminders={reminders}
           onAddReminder={() => setScreen({ kind: "editor", item: null })}
+          onOpenHistory={() => {
+            setCallHistory(CallHistoryStore.all());
+            setScreen({ kind: "call-history" });
+          }}
           onSelectReminder={(item, index) =>
             setScreen({ kind: "detail", item, index })
           }
+        />
+      )}
+
+      {screen.kind === "call-history" && (
+        <CallHistoryView
+          history={callHistory}
+          onBack={() => setScreen({ kind: "home" })}
         />
       )}
 
