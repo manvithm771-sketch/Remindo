@@ -23,6 +23,10 @@ declare global {
     RemindoNative?: {
       getReminders(): string;
       replaceReminders(raw: string): string;
+      getTodos(): string;
+      replaceTodos(raw: string): string;
+      getCallHistory(): string;
+      replaceCallHistory(raw: string): string;
       getAutomations(): string;
       replaceAutomations(raw: string): string;
       getWeatherSettings(): string;
@@ -298,7 +302,21 @@ export const CallingAccountStore = {
 
 export const TodoStore = {
   all(): TodoItem[] {
-    const items = safeParse<TodoItem[]>(localStorage.getItem(TODOS_KEY), []);
+    let items: TodoItem[];
+    if (isNativeAndroid()) {
+      items = nativeJson<TodoItem[]>(() => window.RemindoNative!.getTodos(), []);
+      // Import legacy browser data once, then remove the duplicate copy.
+      if (items.length === 0) {
+        const legacy = safeParse<TodoItem[]>(localStorage.getItem(TODOS_KEY), []);
+        if (legacy.length > 0) {
+          const saved = window.RemindoNative!.replaceTodos(JSON.stringify(legacy));
+          items = nativeJson<TodoItem[]>(() => saved, legacy);
+        }
+      }
+      localStorage.removeItem(TODOS_KEY);
+    } else {
+      items = safeParse<TodoItem[]>(localStorage.getItem(TODOS_KEY), []);
+    }
     if (!Array.isArray(items)) return [];
     return items.map((item) => {
       const createdAt = Number(item.createdAt ?? Date.now());
@@ -316,7 +334,12 @@ export const TodoStore = {
   },
 
   saveAll(items: TodoItem[]): void {
-    localStorage.setItem(TODOS_KEY, JSON.stringify(items));
+    if (isNativeAndroid()) {
+      const saved = window.RemindoNative!.replaceTodos(JSON.stringify(items));
+      if (saved.startsWith("{\\"error\\"")) throw new Error("Unable to save tasks on this device.");
+    } else {
+      localStorage.setItem(TODOS_KEY, JSON.stringify(items));
+    }
   },
 
   add(title: string, dueAt?: number): TodoItem[] {
@@ -419,10 +442,21 @@ function normalizeStatus(value: unknown): CallHistoryStatus {
 
 export const CallHistoryStore = {
   all(): CallHistoryItem[] {
-    const items = safeParse<CallHistoryItem[]>(
-      localStorage.getItem(CALL_HISTORY_KEY),
-      []
-    );
+    let items: CallHistoryItem[];
+    if (isNativeAndroid()) {
+      items = nativeJson<CallHistoryItem[]>(() => window.RemindoNative!.getCallHistory(), []);
+      // Preserve entries created by the earlier browser-only implementation.
+      if (items.length === 0) {
+        const legacy = safeParse<CallHistoryItem[]>(localStorage.getItem(CALL_HISTORY_KEY), []);
+        if (legacy.length > 0) {
+          const saved = window.RemindoNative!.replaceCallHistory(JSON.stringify(legacy));
+          items = nativeJson<CallHistoryItem[]>(() => saved, legacy);
+        }
+      }
+      localStorage.removeItem(CALL_HISTORY_KEY);
+    } else {
+      items = safeParse<CallHistoryItem[]>(localStorage.getItem(CALL_HISTORY_KEY), []);
+    }
     if (!Array.isArray(items)) return [];
     return items
       .map((item) => ({
@@ -442,10 +476,13 @@ export const CallHistoryStore = {
   },
 
   saveAll(items: CallHistoryItem[]): void {
-    localStorage.setItem(
-      CALL_HISTORY_KEY,
-      JSON.stringify(items.slice(0, MAX_CALL_HISTORY))
-    );
+    const serialized = JSON.stringify(items.slice(0, MAX_CALL_HISTORY));
+    if (isNativeAndroid()) {
+      const saved = window.RemindoNative!.replaceCallHistory(serialized);
+      if (saved.startsWith("{\\"error\\"")) throw new Error("Unable to save call history on this device.");
+    } else {
+      localStorage.setItem(CALL_HISTORY_KEY, serialized);
+    }
   },
 
   add(entry: Omit<CallHistoryItem, "id" | "calledAt"> & { id?: string; calledAt?: number }): {
