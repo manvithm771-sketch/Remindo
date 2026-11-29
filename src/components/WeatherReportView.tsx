@@ -154,7 +154,7 @@ export function WeatherReportView({
                   <>
                     <div className="flex items-center gap-4 py-2">
                       <img
-                        src="/automation-assets/weather-sun-cloud.png"
+                        src="./automation-assets/weather-sun-cloud.png"
                         alt=""
                         className="h-[74px] w-auto shrink-0 object-contain"
                       />
