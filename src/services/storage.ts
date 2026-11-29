@@ -336,7 +336,7 @@ export const TodoStore = {
   saveAll(items: TodoItem[]): void {
     if (isNativeAndroid()) {
       const saved = window.RemindoNative!.replaceTodos(JSON.stringify(items));
-      if (saved.startsWith("{\\"error\\"")) throw new Error("Unable to save tasks on this device.");
+      if (saved.startsWith('{"error"')) throw new Error("Unable to save tasks on this device.");
     } else {
       localStorage.setItem(TODOS_KEY, JSON.stringify(items));
     }
@@ -479,7 +479,7 @@ export const CallHistoryStore = {
     const serialized = JSON.stringify(items.slice(0, MAX_CALL_HISTORY));
     if (isNativeAndroid()) {
       const saved = window.RemindoNative!.replaceCallHistory(serialized);
-      if (saved.startsWith("{\\"error\\"")) throw new Error("Unable to save call history on this device.");
+      if (saved.startsWith('{"error"')) throw new Error("Unable to save call history on this device.");
     } else {
       localStorage.setItem(CALL_HISTORY_KEY, serialized);
     }
