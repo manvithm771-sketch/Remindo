@@ -65,6 +65,13 @@ export type TabId = "reminder" | "automation" | "todo";
 export type ActiveScreen =
   | { kind: "home" }
   | { kind: "call-history" }
+  | { kind: "settings" }
+  | { kind: "general-settings" }
+  | { kind: "weather-settings" }
+  | { kind: "voice-settings" }
+  | { kind: "calling-setup" }
+  | { kind: "privacy" }
+  | { kind: "about" }
   | { kind: "reminders" }
   | { kind: "detail"; item: ReminderItem; index: number }
   | { kind: "editor"; item: ReminderItem | null }
