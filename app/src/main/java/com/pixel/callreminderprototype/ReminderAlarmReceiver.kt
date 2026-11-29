@@ -19,6 +19,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val language = "en"
         val repeat = intent.getStringExtra("repeat") ?: "None"
         val description = intent.getStringExtra("description").orEmpty()
+        val historyId = CallHistoryStore.recordCall(
+            context = context,
+            title = title,
+            message = description,
+            source = "reminder",
+            status = "ringing"
+        )
         var callRequested = false
         try {
             val handle = PhoneAccountHandle(
@@ -29,11 +36,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
                 putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, description)
+                putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
             callRequested = true
         } catch (error: Exception) {
+            CallHistoryStore.updateStatus(context, historyId, "declined")
             Log.e("ReminderAlarm", "Could not request reminder call", error)
         }
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, Trash2 } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft } from "lucide-react";
 import { playWheelTickSound, warmUpAudio } from "../services/soundEffects";
 import type { AutomationItem } from "../types/reminder";
+import { SwipeDeleteButton } from "./SwipeDeleteButton";
 import { TimePickerField } from "./TimePickerField";
+import { WaterQuantityField } from "./WaterQuantityField";
 
 interface AutomationItemEditorViewProps {
   presetKind: "tablets" | "auto" | "hydration";
@@ -18,6 +20,23 @@ function generateId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getTabletMealOptions(
+  hour24: number,
+  minute: number
+): readonly [string, string] | null {
+  const totalMinutes = hour24 * 60 + minute;
+  if (totalMinutes >= 6 * 60 && totalMinutes < 11 * 60) {
+    return ["Before Breakfast", "After Breakfast"];
+  }
+  if (totalMinutes >= 11 * 60 && totalMinutes <= 15 * 60) {
+    return ["Before Lunch", "After Lunch"];
+  }
+  if (totalMinutes >= 19 * 60 && totalMinutes <= 22 * 60) {
+    return ["Before Dinner", "After Dinner"];
+  }
+  return null;
 }
 
 export function AutomationItemEditorView({
@@ -39,6 +58,20 @@ export function AutomationItemEditorView({
   );
   const [selectedHour, setSelectedHour] = useState(item?.hour ?? 7);
   const [selectedMinute, setSelectedMinute] = useState(item?.minute ?? 0);
+  const [mealTiming, setMealTiming] = useState<string>(() => {
+    if (!isTablets) return "";
+    const initialOptions = getTabletMealOptions(
+      item?.hour ?? 7,
+      item?.minute ?? 0
+    );
+    if (!initialOptions) return "";
+    const saved = item?.mealTiming?.trim() ?? "";
+    return initialOptions.includes(saved) ? saved : "";
+  });
+
+  const mealOptions = isTablets
+    ? getTabletMealOptions(selectedHour, selectedMinute)
+    : null;
 
   const sliderTrackRef = useRef<HTMLDivElement | null>(null);
   const startClientXRef = useRef(0);
@@ -96,13 +129,13 @@ export function AutomationItemEditorView({
     ? "Why you take"
     : isHydration
       ? "Quantity"
-      : "What says in call";
+      : "What Remind you";
 
   const notePlaceholder = isTablets
     ? "e.g. Fever / Blood pressure"
     : isHydration
       ? "e.g. 250 ml"
-      : "Write what you want to hear during the call";
+      : "Write what you want to be reminded about";
 
   const validateFields = (): {
     trimmedTitle: string;
@@ -113,11 +146,16 @@ export function AutomationItemEditorView({
 
     if (isHydration) {
       if (!trimmedNote) {
-        onToast("Enter quantity.");
+        onToast("Select water quantity.");
         return null;
       }
     } else if (!trimmedTitle) {
       onToast(isTablets ? "Enter tablet name." : "Enter reminder name.");
+      return null;
+    }
+
+    if (isTablets && mealOptions && !mealOptions.includes(mealTiming)) {
+      onToast("Please select Before or After food.");
       return null;
     }
 
@@ -126,12 +164,17 @@ export function AutomationItemEditorView({
 
   const commitItem = (trimmedTitle: string, trimmedNote: string) => {
     try {
+      const validMealTiming =
+        isTablets && mealOptions && mealOptions.includes(mealTiming)
+          ? mealTiming
+          : "";
       onSave({
         id: item?.id ?? generateId(),
         type: "REMINDER",
         category: presetKind,
         title: isHydration ? trimmedNote : trimmedTitle,
         subtitle: isHydration ? "" : trimmedNote,
+        mealTiming: validMealTiming,
         city: "",
         hour: selectedHour,
         minute: selectedMinute,
@@ -208,7 +251,7 @@ export function AutomationItemEditorView({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FADFB6]">
-      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-5 pt-6 pb-3 md:px-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center gap-1 pl-1 pr-5 pt-6 pb-3 md:pl-2 md:pr-8">
         <button
           type="button"
           onClick={onBack}
@@ -220,19 +263,6 @@ export function AutomationItemEditorView({
         <h1 className="text-[27px] font-bold tracking-tight text-black">
           {pageTitle}
         </h1>
-        {item && (
-          <button
-            type="button"
-            onClick={() => {
-              onDelete(item.id);
-              onToast("Reminder deleted.");
-            }}
-            aria-label="Delete reminder"
-            className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl text-red-600 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-          >
-            <Trash2 className="h-5 w-5" />
-          </button>
-        )}
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-3 pb-10 md:px-8">
@@ -264,13 +294,10 @@ export function AutomationItemEditorView({
               {noteLabel}
             </label>
             {isHydration ? (
-              <input
+              <WaterQuantityField
                 id="full-auto-note"
-                type="text"
                 value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-                placeholder={notePlaceholder}
-                className="mt-1.5 min-h-[52px] w-full rounded-xl border-[1.5px] border-black bg-transparent px-3.5 text-[15px] text-black placeholder:text-black/55 focus:border-black focus:outline-none"
+                onChange={setNoteInput}
               />
             ) : (
               <textarea
@@ -291,8 +318,48 @@ export function AutomationItemEditorView({
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
+              if (isTablets) {
+                const nextOptions = getTabletMealOptions(nextH, nextM);
+                if (!nextOptions) {
+                  setMealTiming("");
+                } else if (mealTiming.startsWith("Before ")) {
+                  setMealTiming(nextOptions[0]);
+                } else if (mealTiming.startsWith("After ")) {
+                  setMealTiming(nextOptions[1]);
+                }
+              }
             }}
           />
+
+          {isTablets && mealOptions && (
+            <div>
+              <span className="block text-[14px] font-bold text-black">
+                Meal Timing
+              </span>
+              <div className="mt-1.5 grid grid-cols-2 gap-3">
+                {mealOptions.map((option) => {
+                  const selected = mealTiming === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        setMealTiming((prev) => (prev === option ? "" : option))
+                      }
+                      className={`min-h-[48px] rounded-[14px] border-[1.5px] border-black px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+                        selected
+                          ? "bg-black text-[#FADFB6]"
+                          : "bg-transparent text-black hover:bg-black/5"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div
             ref={sliderTrackRef}
@@ -364,6 +431,16 @@ export function AutomationItemEditorView({
               )}
             </div>
           </div>
+
+          {item && (
+            <SwipeDeleteButton
+              label="Delete Reminder"
+              onDeleteComplete={() => {
+                onDelete(item.id);
+                onToast("Reminder deleted.");
+              }}
+            />
+          )}
         </form>
       </main>
     </div>

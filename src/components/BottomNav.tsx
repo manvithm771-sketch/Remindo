@@ -1,4 +1,4 @@
-import { AlarmClock, Settings } from "lucide-react";
+import { AlarmClock, ListTodo } from "lucide-react";
 import type { TabId } from "../types/reminder";
 import { playNavTabSound } from "../services/soundEffects";
 
@@ -11,7 +11,7 @@ export function BottomNav({ selectedTab, onSelectTab }: BottomNavProps) {
   const tabs: Array<{ id: TabId; label: string }> = [
     { id: "reminder", label: "Reminder" },
     { id: "automation", label: "Automation" },
-    { id: "settings", label: "Settings" },
+    { id: "todo", label: "To Do" },
   ];
 
   return (
@@ -60,8 +60,8 @@ export function BottomNav({ selectedTab, onSelectTab }: BottomNavProps) {
                 />
               )}
 
-              {tab.id === "settings" && (
-                <Settings
+              {tab.id === "todo" && (
+                <ListTodo
                   className="h-[22px] w-[22px] shrink-0"
                   strokeWidth={selected ? 2.25 : 1.9}
                 />

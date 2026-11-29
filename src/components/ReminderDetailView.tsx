@@ -1,6 +1,8 @@
-import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import type { ReminderItem } from "../types/reminder";
 import { BrushStrokeRow } from "./BrushStrokeRow";
+import { SwipeRightButton } from "./SwipeRightButton";
+import { SwipeDeleteButton } from "./SwipeDeleteButton";
 
 interface ReminderDetailViewProps {
   item: ReminderItem;
@@ -36,7 +38,7 @@ export function ReminderDetailView({
 }: ReminderDetailViewProps) {
   return (
     <div className="automation-paper-bg flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-5 pt-6 pb-3 md:px-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center gap-1 pl-1 pr-5 pt-6 pb-3 md:pl-2 md:pr-8">
         <button
           type="button"
           onClick={onBack}
@@ -60,7 +62,7 @@ export function ReminderDetailView({
         <div className="rounded-[18px] border border-[#E5E4EA] bg-[#F3E9D9] p-5 shadow-xs space-y-4">
           <div>
             <p className="text-[12px] font-bold tracking-wide text-[#7E7E86]">
-              CALL MESSAGE
+              REMIND
             </p>
             <p className="mt-1.5 text-[16px] leading-relaxed text-[#19191D]">
               {item.description || "No description added."}
@@ -91,23 +93,18 @@ export function ReminderDetailView({
         </div>
 
         <div className="space-y-3">
-          <button
-            type="button"
-            onClick={() => onEdit(item)}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#F97316] px-4 py-3 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#EA580C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#19191D]"
-          >
-            <Pencil className="h-4 w-4" />
-            <span>Edit Reminder</span>
-          </button>
+          <SwipeRightButton
+            label="Edit Reminder"
+            activeLabel="Opening..."
+            doneLabel="Opening..."
+            delayMs={150}
+            onComplete={() => onEdit(item)}
+          />
 
-          <button
-            type="button"
-            onClick={() => onDelete(item.id)}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border border-[#E5E4EA] bg-[#F3E9D9] px-4 py-3 text-sm font-medium text-[#B95B1F] shadow-xs transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#19191D]"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>Delete reminder</span>
-          </button>
+          <SwipeDeleteButton
+            label="Delete Reminder"
+            onDeleteComplete={() => onDelete(item.id)}
+          />
         </div>
       </main>
     </div>

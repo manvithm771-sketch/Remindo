@@ -50,12 +50,16 @@ export function ReminderEditorView({
   onSave,
   onToast,
 }: ReminderEditorViewProps) {
-  const initialDate = new Date(item?.timeMillis ?? Date.now() + 5 * 60 * 1000);
+  const initialDate = new Date(item?.timeMillis ?? Date.now());
 
   const [title, setTitle] = useState(item?.title ?? "");
   const [description, setDescription] = useState(item?.description ?? "");
-  const [dateStr, setDateStr] = useState(toDateInputValue(initialDate));
-  const [timeStr, setTimeStr] = useState(toTimeInputValue(initialDate));
+  const [dateStr, setDateStr] = useState(() =>
+    item ? toDateInputValue(new Date(item.timeMillis)) : ""
+  );
+  const [timeStr, setTimeStr] = useState(() =>
+    item ? toTimeInputValue(new Date(item.timeMillis)) : ""
+  );
 
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calYear, setCalYear] = useState(() => initialDate.getFullYear());
@@ -84,15 +88,27 @@ export function ReminderEditorView({
   }, []);
 
   const openCalendar = () => {
-    const [y, m] = dateStr.split("-").map(Number);
-    setCalYear(y || initialDate.getFullYear());
-    setCalMonth((m || 1) - 1);
+    if (dateStr) {
+      const [y, m] = dateStr.split("-").map(Number);
+      setCalYear(y || initialDate.getFullYear());
+      setCalMonth((m || 1) - 1);
+    } else {
+      const today = new Date();
+      setCalYear(today.getFullYear());
+      setCalMonth(today.getMonth());
+    }
     setCalendarOpen(true);
   };
 
-  const [parsedHourRaw, parsedMinRaw] = timeStr.split(":").map(Number);
-  const currentHour24 = Number.isFinite(parsedHourRaw) ? parsedHourRaw : 8;
-  const currentMinute = Number.isFinite(parsedMinRaw) ? parsedMinRaw : 0;
+  const [parsedHourRaw, parsedMinRaw] = timeStr
+    ? timeStr.split(":").map(Number)
+    : [NaN, NaN];
+  const currentHour24 = Number.isFinite(parsedHourRaw)
+    ? parsedHourRaw
+    : new Date().getHours();
+  const currentMinute = Number.isFinite(parsedMinRaw)
+    ? parsedMinRaw
+    : new Date().getMinutes();
 
   const validateFields = (): {
     trimmedTitle: string;
@@ -105,7 +121,15 @@ export function ReminderEditorView({
     }
     const trimmedDescription = description.trim();
     if (!trimmedDescription) {
-      onToast("Enter what says in call.");
+      onToast("Enter what reminds you.");
+      return null;
+    }
+    if (!dateStr) {
+      onToast("Please select a date.");
+      return null;
+    }
+    if (!timeStr) {
+      onToast("Please select a time.");
       return null;
     }
     return { trimmedTitle, trimmedDescription };
@@ -209,7 +233,7 @@ export function ReminderEditorView({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FADFB6]">
-      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-5 pt-6 pb-3 md:px-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center gap-1 pl-1 pr-5 pt-6 pb-3 md:pl-2 md:pr-8">
         <button
           type="button"
           onClick={onBack}
@@ -247,14 +271,14 @@ export function ReminderEditorView({
               htmlFor="reminder-description"
               className="block text-[14px] font-bold text-black"
             >
-              What says in call
+              What Remind you
             </label>
             <textarea
               id="reminder-description"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Write what you want to hear during the call"
+              placeholder="Write what you want to be reminded about"
               className="mt-1.5 min-h-[104px] w-full resize-y rounded-xl border-[1.5px] border-black bg-transparent p-3.5 text-[15px] text-black placeholder:text-black/55 focus:border-black focus:outline-none"
             />
           </div>
@@ -267,9 +291,10 @@ export function ReminderEditorView({
               <button
                 type="button"
                 onClick={openCalendar}
+                aria-label="Date"
                 className="font-mono-tabular mt-1.5 flex min-h-[48px] w-full items-center rounded-[14px] border-[1.5px] border-black bg-transparent px-3.5 text-left text-sm font-medium text-black transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               >
-                {formatDisplayDate(dateStr)}
+                {dateStr ? formatDisplayDate(dateStr) : ""}
               </button>
             </div>
 
@@ -277,6 +302,7 @@ export function ReminderEditorView({
               label="Time"
               hour24={currentHour24}
               minute={currentMinute}
+              isEmpty={!timeStr}
               onChange={(nextH, nextM) => {
                 setTimeStr(
                   `${String(nextH).padStart(2, "0")}:${String(nextM).padStart(2, "0")}`

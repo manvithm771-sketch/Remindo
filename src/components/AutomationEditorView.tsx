@@ -137,7 +137,7 @@ export function AutomationEditorView({
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-xl text-[#2A3330] transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E9D80]"
+            className="absolute left-1 flex h-11 w-11 items-center justify-center rounded-xl text-[#2A3330] transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E9D80]"
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -236,9 +236,11 @@ export function AutomationEditorView({
           <div className="space-y-4">
             {sectionItems.map((item, index) => {
               const dayLabel =
-                isTablets || isHydration
-                  ? "Every day"
-                  : formatAutomationDaysLabel(item.days);
+                isTablets && item.mealTiming?.trim()
+                  ? item.mealTiming.trim()
+                  : isTablets || isHydration
+                    ? "Every day"
+                    : formatAutomationDaysLabel(item.days);
               const rightLabel = `${dayLabel}\n${formatTime12(item.hour, item.minute)}`;
               return (
                 <div

@@ -1,287 +1,263 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock } from "lucide-react";
 import { playWheelTickSound, warmUpAudio } from "../services/soundEffects";
 
 interface TimePickerFieldProps {
   label: string;
   hour24: number;
   minute: number;
+  isEmpty?: boolean;
   onChange: (hour24: number, minute: number) => void;
 }
 
-const DIAL_HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
-const DIAL_MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
+const WHEEL_ITEM_HEIGHT = 44;
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => i);
+const PERIODS = ["AM", "PM"] as const;
 
-function to12Hour(hour24: number): { hour12: number; period: "AM" | "PM" } {
-  const safe = ((hour24 % 24) + 24) % 24;
+function to12HourParts(hour24: number, minute: number) {
+  const safeH = ((hour24 % 24) + 24) % 24;
   return {
-    hour12: safe % 12 === 0 ? 12 : safe % 12,
-    period: safe >= 12 ? "PM" : "AM",
+    hourIdx: (safeH % 12 === 0 ? 12 : safeH % 12) - 1,
+    minIdx: Math.min(59, Math.max(0, minute)),
+    periodIdx: safeH >= 12 ? 1 : 0,
   };
 }
 
-function to24Hour(hour12: number, period: "AM" | "PM"): number {
-  const clamped = Math.max(1, Math.min(12, hour12));
-  let h24 = clamped % 12;
-  if (period === "PM") h24 += 12;
-  return h24;
+function from12HourParts(
+  hourIdx: number,
+  minIdx: number,
+  periodIdx: number
+): { hour: number; minute: number } {
+  const h12 = HOURS_12[hourIdx] ?? 8;
+  let hour24 = h12 % 12;
+  if (periodIdx === 1) hour24 += 12;
+  return { hour: hour24, minute: MINUTES_60[minIdx] ?? 0 };
+}
+
+function formatDisplayTime(hour24: number, minute: number): string {
+  const dt = new Date();
+  dt.setHours(hour24, minute, 0, 0);
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(dt);
+}
+
+function WheelColumn<T extends string | number>({
+  items,
+  selectedIndex,
+  formatItem,
+  label,
+  onSelectIndex,
+}: {
+  items: readonly T[];
+  selectedIndex: number;
+  formatItem: (val: T) => string;
+  label: string;
+  onSelectIndex: (index: number) => void;
+}) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const scrollTimerRef = useRef<number | null>(null);
+  const lastTickIndexRef = useRef<number>(selectedIndex);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startY: number;
+    startScrollTop: number;
+  }>({ active: false, moved: false, startY: 0, startScrollTop: 0 });
+  const suppressClickRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    lastTickIndexRef.current = selectedIndex;
+    el.scrollTo({
+      top: selectedIndex * WHEEL_ITEM_HEIGHT,
+      behavior: "instant" as ScrollBehavior,
+    });
+  }, [selectedIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  const snapToNearest = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const idx = Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+    if (clamped !== selectedIndex) {
+      onSelectIndex(clamped);
+    }
+    el.scrollTo({
+      top: clamped * WHEEL_ITEM_HEIGHT,
+      behavior: "smooth",
+    });
+  };
+
+  const handleScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+
+    const currentIdx = Math.max(
+      0,
+      Math.min(items.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT))
+    );
+    if (currentIdx !== lastTickIndexRef.current) {
+      const direction = currentIdx < lastTickIndexRef.current ? "up" : "down";
+      lastTickIndexRef.current = currentIdx;
+      playWheelTickSound(direction);
+    }
+
+    if (dragStateRef.current.active) return;
+
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+    }
+    scrollTimerRef.current = window.setTimeout(() => {
+      snapToNearest();
+    }, 80);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const el = listRef.current;
+    if (!el) return;
+    warmUpAudio();
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startY: e.clientY,
+      startScrollTop: el.scrollTop,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const el = listRef.current;
+    if (!el) return;
+    const dy = e.clientY - st.startY;
+    if (!st.moved && Math.abs(dy) > 4) {
+      st.moved = true;
+      suppressClickRef.current = true;
+      setDragging(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    if (st.moved) {
+      el.scrollTop = st.startScrollTop - dy;
+    }
+  };
+
+  const handlePointerEnd = () => {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const wasMoved = st.moved;
+    dragStateRef.current.active = false;
+    dragStateRef.current.moved = false;
+    setDragging(false);
+    if (wasMoved) {
+      snapToNearest();
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    }
+  };
+
+  return (
+    <div className="relative h-[176px] flex-1 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-1 top-1/2 z-0 h-[44px] -translate-y-1/2 rounded-lg border-y-[1.5px] border-black/80 bg-black/5"
+      />
+      <div
+        ref={listRef}
+        aria-label={label}
+        onScroll={handleScroll}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        className={`relative z-10 h-full touch-pan-y select-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          dragging ? "cursor-grabbing" : "snap-y snap-mandatory cursor-grab"
+        }`}
+      >
+        <div className="h-[66px]" />
+        {items.map((item, idx) => {
+          const active = idx === selectedIndex;
+          return (
+            <button
+              key={String(item)}
+              type="button"
+              onClick={() => {
+                if (suppressClickRef.current) return;
+                if (idx !== lastTickIndexRef.current) {
+                  playWheelTickSound(
+                    idx < lastTickIndexRef.current ? "up" : "down"
+                  );
+                  lastTickIndexRef.current = idx;
+                }
+                onSelectIndex(idx);
+                listRef.current?.scrollTo({
+                  top: idx * WHEEL_ITEM_HEIGHT,
+                  behavior: "smooth",
+                });
+              }}
+              className={`font-mono-tabular flex h-[44px] w-full snap-center items-center justify-center text-[20px] transition-colors ${
+                active ? "font-bold text-black" : "font-medium text-black/45"
+              }`}
+            >
+              {formatItem(item)}
+            </button>
+          );
+        })}
+        <div className="h-[66px]" />
+      </div>
+    </div>
+  );
 }
 
 export function TimePickerField({
   label,
   hour24,
   minute,
+  isEmpty = false,
   onChange,
 }: TimePickerFieldProps) {
-  const { hour12, period } = to12Hour(hour24);
-  const safeMinute = Math.max(0, Math.min(59, minute));
+  const [timeWheelOpen, setTimeWheelOpen] = useState(false);
+  const initialParts = to12HourParts(hour24, minute);
+  const [wheelHourIdx, setWheelHourIdx] = useState(initialParts.hourIdx);
+  const [wheelMinIdx, setWheelMinIdx] = useState(initialParts.minIdx);
+  const [wheelPeriodIdx, setWheelPeriodIdx] = useState(initialParts.periodIdx);
 
-  const [hourDraft, setHourDraft] = useState(() =>
-    String(hour12).padStart(2, "0")
-  );
-  const [minuteDraft, setMinuteDraft] = useState(() =>
-    String(safeMinute).padStart(2, "0")
-  );
-  const [hourFocused, setHourFocused] = useState(false);
-  const [minuteFocused, setMinuteFocused] = useState(false);
-
-  const [clockOpen, setClockOpen] = useState(false);
-  const [dialMode, setDialMode] = useState<"hour" | "minute">("hour");
-  const [draftHour12, setDraftHour12] = useState(hour12);
-  const [draftMinute, setDraftMinute] = useState(safeMinute);
-  const [draftPeriod, setDraftPeriod] = useState<"AM" | "PM">(period);
-  const [isDialDragging, setIsDialDragging] = useState(false);
-
-  const dialRef = useRef<SVGSVGElement | null>(null);
-  const minuteInputRef = useRef<HTMLInputElement | null>(null);
-  const lastDialValRef = useRef<number>(-1);
-
-  useEffect(() => {
-    if (!hourFocused) {
-      setHourDraft(String(hour12).padStart(2, "0"));
-    }
-  }, [hour12, hourFocused]);
-
-  useEffect(() => {
-    if (!minuteFocused) {
-      setMinuteDraft(String(safeMinute).padStart(2, "0"));
-    }
-  }, [safeMinute, minuteFocused]);
-
-  const commitHourDraft = (raw: string) => {
-    const parsed = parseInt(raw, 10);
-    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 12) {
-      onChange(to24Hour(parsed, period), safeMinute);
-      setHourDraft(String(parsed).padStart(2, "0"));
-    } else {
-      setHourDraft(String(hour12).padStart(2, "0"));
-    }
-  };
-
-  const commitMinuteDraft = (raw: string) => {
-    const parsed = parseInt(raw, 10);
-    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 59) {
-      onChange(hour24, parsed);
-      setMinuteDraft(String(parsed).padStart(2, "0"));
-    } else {
-      setMinuteDraft(String(safeMinute).padStart(2, "0"));
-    }
-  };
-
-  const stepHour = (delta: 1 | -1) => {
+  const openTimeWheel = () => {
     warmUpAudio();
-    const next12 = ((hour12 - 1 + delta + 12) % 12) + 1;
-    playWheelTickSound(delta > 0 ? "up" : "down");
-    onChange(to24Hour(next12, period), safeMinute);
+    const parts = to12HourParts(hour24, minute);
+    setWheelHourIdx(parts.hourIdx);
+    setWheelMinIdx(parts.minIdx);
+    setWheelPeriodIdx(parts.periodIdx);
+    setTimeWheelOpen(true);
   };
-
-  const stepMinute = (delta: 1 | -1) => {
-    warmUpAudio();
-    const nextMin = (safeMinute + delta + 60) % 60;
-    playWheelTickSound(delta > 0 ? "up" : "down");
-    onChange(hour24, nextMin);
-  };
-
-  const setPeriod = (nextPeriod: "AM" | "PM") => {
-    if (nextPeriod === period) return;
-    warmUpAudio();
-    playWheelTickSound(nextPeriod === "PM" ? "down" : "up");
-    onChange(to24Hour(hour12, nextPeriod), safeMinute);
-  };
-
-  const openClockModal = () => {
-    warmUpAudio();
-    setDraftHour12(hour12);
-    setDraftMinute(safeMinute);
-    setDraftPeriod(period);
-    setDialMode("hour");
-    lastDialValRef.current = hour12;
-    setClockOpen(true);
-  };
-
-  const updateFromPointer = (clientX: number, clientY: number) => {
-    const svg = dialRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
-    let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-    if (angleDeg < 0) angleDeg += 360;
-
-    if (dialMode === "hour") {
-      const idx = Math.round(angleDeg / 30) % 12;
-      const nextHour = idx === 0 ? 12 : idx;
-      if (nextHour !== lastDialValRef.current) {
-        lastDialValRef.current = nextHour;
-        playWheelTickSound("up");
-      }
-      setDraftHour12(nextHour);
-    } else {
-      const nextMin = Math.round(angleDeg / 6) % 60;
-      if (nextMin !== lastDialValRef.current) {
-        lastDialValRef.current = nextMin;
-        playWheelTickSound("down");
-      }
-      setDraftMinute(nextMin);
-    }
-  };
-
-  const handAngleDeg =
-    dialMode === "hour"
-      ? (draftHour12 % 12) * 30
-      : draftMinute * 6;
-  const handRad = ((handAngleDeg - 90) * Math.PI) / 180;
-  const dialCenter = 118;
-  const numberRadius = 86;
-  const tipX = dialCenter + numberRadius * Math.cos(handRad);
-  const tipY = dialCenter + numberRadius * Math.sin(handRad);
 
   return (
     <div>
       <label className="block text-[14px] font-bold text-black">{label}</label>
+      <button
+        type="button"
+        onClick={openTimeWheel}
+        aria-label={label}
+        className="font-mono-tabular mt-1.5 flex min-h-[48px] w-full items-center rounded-[14px] border-[1.5px] border-black bg-transparent px-3.5 text-left text-sm font-medium text-black transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      >
+        {isEmpty ? "" : formatDisplayTime(hour24, minute)}
+      </button>
 
-      <div className="mt-1.5 flex min-h-[48px] w-full items-center gap-1.5 rounded-[14px] border-[1.5px] border-black bg-transparent px-3 py-1">
-        {/* Direct digital HH : MM input */}
-        <div className="flex items-center gap-1">
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={2}
-            aria-label="Hour"
-            value={hourDraft}
-            onFocus={(e) => {
-              setHourFocused(true);
-              e.currentTarget.select();
-            }}
-            onBlur={() => {
-              setHourFocused(false);
-              commitHourDraft(hourDraft);
-            }}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-              setHourDraft(digits);
-              if (digits.length === 2) {
-                const parsed = parseInt(digits, 10);
-                if (parsed >= 1 && parsed <= 12) {
-                  onChange(to24Hour(parsed, period), safeMinute);
-                }
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                stepHour(1);
-              } else if (e.key === "ArrowDown") {
-                e.preventDefault();
-                stepHour(-1);
-              } else if (e.key === ":" || e.key === "Enter") {
-                e.preventDefault();
-                commitHourDraft(hourDraft);
-                minuteInputRef.current?.focus();
-              }
-            }}
-            className="font-mono-tabular h-9 w-9 rounded-lg bg-black/[0.06] text-center text-[15px] font-bold text-black focus:bg-black/[0.12] focus:outline-none"
-          />
-          <span className="font-mono-tabular text-[15px] font-bold text-black">
-            :
-          </span>
-          <input
-            ref={minuteInputRef}
-            type="text"
-            inputMode="numeric"
-            maxLength={2}
-            aria-label="Minute"
-            value={minuteDraft}
-            onFocus={(e) => {
-              setMinuteFocused(true);
-              e.currentTarget.select();
-            }}
-            onBlur={() => {
-              setMinuteFocused(false);
-              commitMinuteDraft(minuteDraft);
-            }}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-              setMinuteDraft(digits);
-              if (digits.length === 2) {
-                const parsed = parseInt(digits, 10);
-                if (parsed >= 0 && parsed <= 59) {
-                  onChange(hour24, parsed);
-                }
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                stepMinute(1);
-              } else if (e.key === "ArrowDown") {
-                e.preventDefault();
-                stepMinute(-1);
-              }
-            }}
-            className="font-mono-tabular h-9 w-9 rounded-lg bg-black/[0.06] text-center text-[15px] font-bold text-black focus:bg-black/[0.12] focus:outline-none"
-          />
-        </div>
-
-        {/* AM / PM toggle */}
-        <div
-          role="group"
-          aria-label="AM or PM"
-          className="ml-1.5 flex overflow-hidden rounded-lg border border-black/70"
-        >
-          {(["AM", "PM"] as const).map((p) => {
-            const active = period === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPeriod(p)}
-                className={`px-2.5 py-1 text-[12px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-black ${
-                  active
-                    ? "bg-black text-[#FADFB6]"
-                    : "text-black hover:bg-black/10"
-                }`}
-              >
-                {p}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Interactive Analog Clock Picker Button */}
-        <button
-          type="button"
-          onClick={openClockModal}
-          aria-label="Open clock time picker"
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-black transition-colors hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black"
-        >
-          <Clock className="h-[18px] w-[18px]" />
-        </button>
-      </div>
-
-      {clockOpen && (
+      {timeWheelOpen && (
         <div
           role="dialog"
           aria-modal="true"
@@ -290,160 +266,43 @@ export function TimePickerField({
         >
           <div className="w-full max-w-sm rounded-[22px] border-[1.5px] border-black bg-[#FADFB6] p-5 shadow-xl">
             <h2 className="text-center text-base font-bold text-black">
-              Select Time
+              Set Time
             </h2>
+            <p className="mt-0.5 text-center text-xs font-medium text-black/70">
+              Scroll up or down to set hour, minute, and AM/PM
+            </p>
 
-            {/* Digital interactive readout inside clock dialog */}
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDialMode("hour");
-                  lastDialValRef.current = draftHour12;
-                }}
-                className={`font-mono-tabular flex h-14 w-16 items-center justify-center rounded-xl border-[1.5px] text-2xl font-bold transition-colors ${
-                  dialMode === "hour"
-                    ? "border-[#F97316] bg-[#F97316] text-white"
-                    : "border-black bg-[#F3E9D9] text-black hover:bg-black/5"
-                }`}
-              >
-                {String(draftHour12).padStart(2, "0")}
-              </button>
-
-              <span className="font-mono-tabular text-2xl font-bold text-black">
+            <div className="mt-4 flex items-center gap-2 rounded-2xl border-[1.5px] border-black bg-[#F3E9D9]/55 px-2 py-2">
+              <WheelColumn
+                label="Hour"
+                items={HOURS_12}
+                selectedIndex={wheelHourIdx}
+                formatItem={(v) => String(v).padStart(2, "0")}
+                onSelectIndex={setWheelHourIdx}
+              />
+              <span className="font-mono-tabular text-xl font-bold text-black">
                 :
               </span>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDialMode("minute");
-                  lastDialValRef.current = draftMinute;
-                }}
-                className={`font-mono-tabular flex h-14 w-16 items-center justify-center rounded-xl border-[1.5px] text-2xl font-bold transition-colors ${
-                  dialMode === "minute"
-                    ? "border-[#F97316] bg-[#F97316] text-white"
-                    : "border-black bg-[#F3E9D9] text-black hover:bg-black/5"
-                }`}
-              >
-                {String(draftMinute).padStart(2, "0")}
-              </button>
-
-              <div className="ml-1 flex flex-col overflow-hidden rounded-xl border-[1.5px] border-black">
-                {(["AM", "PM"] as const).map((p) => {
-                  const active = draftPeriod === p;
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => {
-                        playWheelTickSound(p === "PM" ? "down" : "up");
-                        setDraftPeriod(p);
-                      }}
-                      className={`h-7 px-3 text-xs font-bold transition-colors ${
-                        active
-                          ? "bg-black text-[#FADFB6]"
-                          : "bg-[#F3E9D9] text-black hover:bg-black/10"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Interactive Circular Clock Dial */}
-            <div className="mt-4 flex justify-center">
-              <svg
-                ref={dialRef}
-                viewBox="0 0 236 236"
-                className="h-[236px] w-[236px] touch-none select-none"
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  setIsDialDragging(true);
-                  updateFromPointer(e.clientX, e.clientY);
-                }}
-                onPointerMove={(e) => {
-                  if (!isDialDragging) return;
-                  updateFromPointer(e.clientX, e.clientY);
-                }}
-                onPointerUp={() => {
-                  if (!isDialDragging) return;
-                  setIsDialDragging(false);
-                  if (dialMode === "hour") {
-                    setDialMode("minute");
-                    lastDialValRef.current = draftMinute;
-                  }
-                }}
-                onPointerCancel={() => setIsDialDragging(false)}
-              >
-                <circle
-                  cx={dialCenter}
-                  cy={dialCenter}
-                  r={112}
-                  fill="#F3E9D9"
-                  stroke="#000000"
-                  strokeWidth="1.5"
-                />
-                <line
-                  x1={dialCenter}
-                  y1={dialCenter}
-                  x2={tipX}
-                  y2={tipY}
-                  stroke="#F97316"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <circle cx={dialCenter} cy={dialCenter} r="4.5" fill="#F97316" />
-                <circle cx={tipX} cy={tipY} r="18" fill="#F97316" />
-
-                {dialMode === "hour"
-                  ? DIAL_HOURS.map((num, idx) => {
-                      const angle = ((idx * 30 - 90) * Math.PI) / 180;
-                      const x = dialCenter + numberRadius * Math.cos(angle);
-                      const y = dialCenter + numberRadius * Math.sin(angle);
-                      const active = draftHour12 === num;
-                      return (
-                        <text
-                          key={num}
-                          x={x}
-                          y={y}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-mono-tabular pointer-events-none text-[15px] font-bold"
-                          fill={active ? "#FFFFFF" : "#000000"}
-                        >
-                          {num}
-                        </text>
-                      );
-                    })
-                  : DIAL_MINUTES.map((minVal, idx) => {
-                      const angle = ((idx * 30 - 90) * Math.PI) / 180;
-                      const x = dialCenter + numberRadius * Math.cos(angle);
-                      const y = dialCenter + numberRadius * Math.sin(angle);
-                      const active = draftMinute === minVal;
-                      return (
-                        <text
-                          key={minVal}
-                          x={x}
-                          y={y}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-mono-tabular pointer-events-none text-[14px] font-bold"
-                          fill={active ? "#FFFFFF" : "#000000"}
-                        >
-                          {String(minVal).padStart(2, "0")}
-                        </text>
-                      );
-                    })}
-              </svg>
+              <WheelColumn
+                label="Minute"
+                items={MINUTES_60}
+                selectedIndex={wheelMinIdx}
+                formatItem={(v) => String(v).padStart(2, "0")}
+                onSelectIndex={setWheelMinIdx}
+              />
+              <WheelColumn
+                label="Period"
+                items={PERIODS}
+                selectedIndex={wheelPeriodIdx}
+                formatItem={(v) => String(v)}
+                onSelectIndex={setWheelPeriodIdx}
+              />
             </div>
 
             <div className="mt-4 flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setClockOpen(false)}
+                onClick={() => setTimeWheelOpen(false)}
                 className="min-h-[44px] flex-1 rounded-xl border-[1.5px] border-black text-sm font-semibold text-black hover:bg-black/5"
               >
                 Cancel
@@ -451,12 +310,17 @@ export function TimePickerField({
               <button
                 type="button"
                 onClick={() => {
-                  onChange(to24Hour(draftHour12, draftPeriod), draftMinute);
-                  setClockOpen(false);
+                  const next = from12HourParts(
+                    wheelHourIdx,
+                    wheelMinIdx,
+                    wheelPeriodIdx
+                  );
+                  onChange(next.hour, next.minute);
+                  setTimeWheelOpen(false);
                 }}
                 className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90"
               >
-                OK
+                Set Time
               </button>
             </div>
           </div>

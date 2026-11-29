@@ -22,7 +22,7 @@ function getAudioContext(): AudioContext | null {
 const TAB_PITCH: Record<TabId, { start: number; end: number }> = {
   reminder: { start: 580, end: 410 },
   automation: { start: 660, end: 460 },
-  settings: { start: 520, end: 370 },
+  todo: { start: 620, end: 440 },
 };
 
 export function playNavTabSound(tab: TabId): void {

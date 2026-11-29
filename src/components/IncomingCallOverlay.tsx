@@ -10,6 +10,8 @@ import {
 
 interface IncomingCallOverlayProps {
   call: IncomingCallPayload;
+  onAnswered?: () => void;
+  onEnded?: (wasAnswered: boolean, durationSeconds: number) => void;
   onClose: () => void;
 }
 
@@ -19,7 +21,12 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs}`;
 }
 
-export function IncomingCallOverlay({ call, onClose }: IncomingCallOverlayProps) {
+export function IncomingCallOverlay({
+  call,
+  onAnswered,
+  onEnded,
+  onClose,
+}: IncomingCallOverlayProps) {
   const [answered, setAnswered] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [speakingStatus, setSpeakingStatus] = useState<
@@ -75,11 +82,13 @@ export function IncomingCallOverlay({ call, onClose }: IncomingCallOverlayProps)
   const handleAnswer = () => {
     ringtonePlayer.stop();
     setAnswered(true);
+    onAnswered?.();
   };
 
   const handleDeclineOrEnd = () => {
     ringtonePlayer.stop();
     stopSpeech();
+    onEnded?.(answered, elapsed);
     onClose();
   };
 

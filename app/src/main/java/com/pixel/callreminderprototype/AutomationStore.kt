@@ -28,6 +28,7 @@ data class AutomationItem(
     val enabled: Boolean = true,
     val category: String = "auto",
     val subtitle: String = "",
+    val mealTiming: String = "",
     val days: List<Int> = emptyList()
 )
 
@@ -68,6 +69,7 @@ object AutomationStore {
                         enabled = item.optBoolean("enabled", true),
                         category = item.optString("category", "auto"),
                         subtitle = item.optString("subtitle", ""),
+                        mealTiming = item.optString("mealTiming", ""),
                         days = parsedDays
                     )
                 )
@@ -193,6 +195,9 @@ object AutomationStore {
                     put("enabled", item.enabled)
                     put("category", item.category)
                     put("subtitle", item.subtitle)
+                    if (item.mealTiming.isNotBlank()) {
+                        put("mealTiming", item.mealTiming)
+                    }
                     if (item.days.isNotEmpty()) {
                         put("days", JSONArray(item.days))
                     }

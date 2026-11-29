@@ -18,6 +18,7 @@ export interface AutomationItem {
   category?: "tablets" | "auto" | "hydration";
   title: string;
   subtitle?: string;
+  mealTiming?: string;
   city: string;
   hour: number;
   minute: number;
@@ -37,10 +38,33 @@ export interface VoiceSettings {
   voiceLabel: string;
 }
 
-export type TabId = "reminder" | "automation" | "settings";
+export interface TodoItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  createdAt: number;
+  dueAt?: number;
+}
+
+export type CallHistorySource = "reminder" | "automation" | "weather" | "test";
+
+export type CallHistoryStatus = "ringing" | "answered" | "declined";
+
+export interface CallHistoryItem {
+  id: string;
+  title: string;
+  message: string;
+  source: CallHistorySource;
+  status: CallHistoryStatus;
+  calledAt: number;
+  durationSeconds?: number;
+}
+
+export type TabId = "reminder" | "automation" | "todo";
 
 export type ActiveScreen =
   | { kind: "home" }
+  | { kind: "call-history" }
   | { kind: "reminders" }
   | { kind: "detail"; item: ReminderItem; index: number }
   | { kind: "editor"; item: ReminderItem | null }
@@ -53,17 +77,15 @@ export type ActiveScreen =
       presetKind: "tablets" | "auto" | "hydration";
       item: AutomationItem | null;
     }
-  | { kind: "settings" }
-  | { kind: "general-settings" }
-  | { kind: "weather-settings" }
-  | { kind: "voice-settings" }
-  | { kind: "calling-setup" }
-  | { kind: "privacy" }
-  | { kind: "about" };
+  | { kind: "todo" }
+  | { kind: "todo-editor" }
+  | { kind: "todo-calendar" }
+  | { kind: "todo-progress" };
 
 export interface IncomingCallPayload {
   id: string;
+  historyId?: string;
   title: string;
   spokenMessage: string;
-  source: "reminder" | "automation" | "weather" | "test";
+  source: CallHistorySource;
 }

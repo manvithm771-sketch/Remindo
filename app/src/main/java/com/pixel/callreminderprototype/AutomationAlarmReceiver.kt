@@ -54,6 +54,17 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
     }
 
     private fun deliverReminder(context: Context, item: AutomationItem) {
+        val spoken = listOf(item.title, item.mealTiming, item.subtitle)
+            .filter { it.isNotBlank() }
+            .joinToString(". ")
+            .ifBlank { item.title }
+        val historyId = CallHistoryStore.recordCall(
+            context = context,
+            title = item.title,
+            message = spoken,
+            source = "automation",
+            status = "ringing"
+        )
         try {
             val handle = PhoneAccountHandle(
                 ComponentName(context, ReminderConnectionService::class.java),
@@ -62,15 +73,14 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
             val extras = android.os.Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, item.title)
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
-                putString(
-                    ReminderConnectionService.EXTRA_SPOKEN_MESSAGE,
-                    item.subtitle.ifBlank { item.title }
-                )
+                putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spoken)
+                putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
             Log.i(TAG, "Daily reminder call requested: ${item.title}")
         } catch (error: Exception) {
+            CallHistoryStore.updateStatus(context, historyId, "declined")
             Log.e(TAG, "Could not request daily reminder call", error)
         }
     }

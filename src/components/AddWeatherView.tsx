@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, Trash2 } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft } from "lucide-react";
 import { playWheelTickSound, warmUpAudio } from "../services/soundEffects";
 import type { AutomationItem } from "../types/reminder";
+import { SwipeDeleteButton } from "./SwipeDeleteButton";
 import { TimePickerField } from "./TimePickerField";
 
 interface AddWeatherViewProps {
@@ -131,7 +132,7 @@ export function AddWeatherView({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FADFB6]">
-      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-5 pt-6 pb-3 md:px-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center gap-1 pl-1 pr-5 pt-6 pb-3 md:pl-2 md:pr-8">
         <button
           type="button"
           onClick={onBack}
@@ -143,19 +144,6 @@ export function AddWeatherView({
         <h1 className="text-[27px] font-bold tracking-tight text-black">
           {item ? "Edit Weather" : "Add Weather"}
         </h1>
-        {item && onDelete && (
-          <button
-            type="button"
-            onClick={() => {
-              onDelete(item.id);
-              onToast("Weather schedule deleted.");
-            }}
-            aria-label="Delete weather schedule"
-            className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl text-red-600 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-          >
-            <Trash2 className="h-5 w-5" />
-          </button>
-        )}
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-3 pb-10 md:px-8">
@@ -240,6 +228,16 @@ export function AddWeatherView({
               )}
             </div>
           </div>
+
+          {item && onDelete && (
+            <SwipeDeleteButton
+              label="Delete Weather"
+              onDeleteComplete={() => {
+                onDelete(item.id);
+                onToast("Weather schedule deleted.");
+              }}
+            />
+          )}
         </form>
       </main>
     </div>

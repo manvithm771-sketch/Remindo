@@ -120,11 +120,16 @@ export function useCallScheduler({
           firedKeysRef.current.add(dedupeKey);
 
           if (auto.type === "REMINDER") {
+            const spokenParts = [
+              auto.title,
+              auto.mealTiming?.trim(),
+              auto.subtitle?.trim(),
+            ].filter(Boolean);
             notifyBrowser(auto.title);
             triggerCall({
               id: auto.id,
               title: auto.title,
-              spokenMessage: auto.subtitle?.trim() || auto.title,
+              spokenMessage: spokenParts.join(". ") || auto.title,
               source: "automation",
             });
           } else if (auto.type === "WEATHER" && auto.city.trim()) {

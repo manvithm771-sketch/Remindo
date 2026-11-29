@@ -38,8 +38,8 @@ export function RemindersListView({
 
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
-      <header className="mx-auto w-full max-w-3xl px-5 pt-6 pb-3 md:px-8">
-        <div className="flex items-center gap-2">
+      <header className="mx-auto w-full max-w-3xl pl-1 pr-5 pt-6 pb-3 md:pl-2 md:pr-8">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onBack}
@@ -52,7 +52,7 @@ export function RemindersListView({
             Reminders
           </h1>
         </div>
-        <p className="mt-1 pl-1 text-sm text-[#7E7E86]">
+        <p className="mt-1 pl-4 text-sm text-[#7E7E86] md:pl-6">
           Manage every reminder in one place.
         </p>
       </header>

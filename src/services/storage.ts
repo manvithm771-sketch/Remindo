@@ -1,13 +1,19 @@
 import type {
   AutomationItem,
+  CallHistoryItem,
+  CallHistorySource,
+  CallHistoryStatus,
   ReminderItem,
   RepeatMode,
+  TodoItem,
   VoiceSettings,
   WeatherSettings,
 } from "../types/reminder";
 
 const REMINDERS_KEY = "pixel_call_reminders_items";
 const AUTOMATIONS_KEY = "pixel_daily_automations_items";
+const TODOS_KEY = "pixel_call_todo_items";
+const CALL_HISTORY_KEY = "pixel_call_reminder_history";
 const WEATHER_KEY = "call_reminder_weather_prefs";
 const VOICE_KEY = "call_reminder_voice_settings";
 const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
@@ -167,6 +173,7 @@ export const AutomationStore = {
             : "auto",
       title: String(item.title ?? ""),
       subtitle: item.subtitle ? String(item.subtitle) : "",
+      mealTiming: item.mealTiming ? String(item.mealTiming) : "",
       city: String(item.city ?? ""),
       hour: Math.min(23, Math.max(0, Number(item.hour ?? 8))),
       minute: Math.min(59, Math.max(0, Number(item.minute ?? 0))),
@@ -286,5 +293,211 @@ export const CallingAccountStore = {
 
   setRegistered(enabled: boolean): void {
     localStorage.setItem(CALL_ALERT_ENABLED_KEY, enabled ? "true" : "false");
+  },
+};
+
+export const TodoStore = {
+  all(): TodoItem[] {
+    const items = safeParse<TodoItem[]>(localStorage.getItem(TODOS_KEY), []);
+    if (!Array.isArray(items)) return [];
+    return items.map((item) => {
+      const createdAt = Number(item.createdAt ?? Date.now());
+      return {
+        id: String(item.id ?? ""),
+        title: String(item.title ?? ""),
+        completed: Boolean(item.completed),
+        createdAt,
+        dueAt:
+          typeof item.dueAt === "number" && Number.isFinite(item.dueAt)
+            ? item.dueAt
+            : undefined,
+      };
+    });
+  },
+
+  saveAll(items: TodoItem[]): void {
+    localStorage.setItem(TODOS_KEY, JSON.stringify(items));
+  },
+
+  add(title: string, dueAt?: number): TodoItem[] {
+    const trimmed = title.trim();
+    if (!trimmed) return this.all();
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const now = Date.now();
+    const next: TodoItem[] = [
+      {
+        id,
+        title: trimmed,
+        completed: false,
+        createdAt: now,
+        ...(dueAt !== undefined ? { dueAt } : {}),
+      },
+      ...this.all(),
+    ];
+    this.saveAll(next);
+    return next;
+  },
+
+  toggle(id: string): TodoItem[] {
+    const next = this.all().map((item) =>
+      item.id === id ? { ...item, completed: !item.completed } : item
+    );
+    this.saveAll(next);
+    return next;
+  },
+
+  updateTitle(id: string, title: string): TodoItem[] {
+    const trimmed = title.trim();
+    if (!trimmed) return this.all();
+    const next = this.all().map((item) =>
+      item.id === id ? { ...item, title: trimmed } : item
+    );
+    this.saveAll(next);
+    return next;
+  },
+
+  delete(id: string): TodoItem[] {
+    const next = this.all().filter((item) => item.id !== id);
+    this.saveAll(next);
+    return next;
+  },
+
+  clearCompleted(): TodoItem[] {
+    const next = this.all().filter((item) => !item.completed);
+    this.saveAll(next);
+    return next;
+  },
+
+  markCompleted(id: string): TodoItem[] {
+    const next = this.all().map((item) =>
+      item.id === id ? { ...item, completed: true } : item
+    );
+    this.saveAll(next);
+    return next;
+  },
+
+  markMissed(id: string): TodoItem[] {
+    const missedTime = Date.now() - 36 * 3600 * 1000;
+    const next = this.all().map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            completed: false,
+            createdAt: missedTime,
+            ...(item.dueAt !== undefined ? { dueAt: missedTime } : {}),
+          }
+        : item
+    );
+    this.saveAll(next);
+    return next;
+  },
+};
+
+const MAX_CALL_HISTORY = 200;
+
+function normalizeSource(value: unknown): CallHistorySource {
+  if (
+    value === "reminder" ||
+    value === "automation" ||
+    value === "weather" ||
+    value === "test"
+  ) {
+    return value;
+  }
+  return "reminder";
+}
+
+function normalizeStatus(value: unknown): CallHistoryStatus {
+  if (value === "answered" || value === "declined" || value === "ringing") {
+    return value;
+  }
+  return "ringing";
+}
+
+export const CallHistoryStore = {
+  all(): CallHistoryItem[] {
+    const items = safeParse<CallHistoryItem[]>(
+      localStorage.getItem(CALL_HISTORY_KEY),
+      []
+    );
+    if (!Array.isArray(items)) return [];
+    return items
+      .map((item) => ({
+        id: String(item.id ?? ""),
+        title: String(item.title ?? "Reminder"),
+        message: String(item.message ?? ""),
+        source: normalizeSource(item.source),
+        status: normalizeStatus(item.status),
+        calledAt: Number(item.calledAt ?? Date.now()),
+        durationSeconds:
+          typeof item.durationSeconds === "number" &&
+          Number.isFinite(item.durationSeconds)
+            ? Math.max(0, Math.floor(item.durationSeconds))
+            : undefined,
+      }))
+      .sort((a, b) => b.calledAt - a.calledAt);
+  },
+
+  saveAll(items: CallHistoryItem[]): void {
+    localStorage.setItem(
+      CALL_HISTORY_KEY,
+      JSON.stringify(items.slice(0, MAX_CALL_HISTORY))
+    );
+  },
+
+  add(entry: Omit<CallHistoryItem, "id" | "calledAt"> & { id?: string; calledAt?: number }): {
+    items: CallHistoryItem[];
+    created: CallHistoryItem;
+  } {
+    const id =
+      entry.id ||
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    const created: CallHistoryItem = {
+      id,
+      title: entry.title.trim() || "Reminder",
+      message: entry.message.trim(),
+      source: entry.source,
+      status: entry.status,
+      calledAt: entry.calledAt ?? Date.now(),
+      durationSeconds: entry.durationSeconds,
+    };
+    const next = [created, ...this.all()].slice(0, MAX_CALL_HISTORY);
+    this.saveAll(next);
+    return { items: next, created };
+  },
+
+  updateStatus(
+    id: string,
+    status: CallHistoryStatus,
+    durationSeconds?: number
+  ): CallHistoryItem[] {
+    const next = this.all().map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            status,
+            durationSeconds:
+              durationSeconds !== undefined ? durationSeconds : item.durationSeconds,
+          }
+        : item
+    );
+    this.saveAll(next);
+    return next;
+  },
+
+  delete(id: string): CallHistoryItem[] {
+    const next = this.all().filter((item) => item.id !== id);
+    this.saveAll(next);
+    return next;
+  },
+
+  clear(): CallHistoryItem[] {
+    this.saveAll([]);
+    return [];
   },
 };
