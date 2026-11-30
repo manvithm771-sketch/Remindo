@@ -43,10 +43,11 @@ object KittenVoiceEngine {
 
     fun isModelReady(context: Context): Boolean {
         val dir = modelDirectory(context)
-        return File(dir, "model.int8.onnx").length() > 0L &&
-            File(dir, "voices.bin").length() > 0L &&
-            File(dir, "tokens.txt").length() > 0L &&
-            File(dir, "espeak-ng-data").isDirectory
+        return File(dir, "model.int8.onnx").length() > 10_000_000L &&
+            File(dir, "voices.bin").length() > 1_000L &&
+            File(dir, "tokens.txt").length() > 100L &&
+            File(dir, "espeak-ng-data").isDirectory &&
+            File(dir, "espeak-ng-data").list()?.isNotEmpty() == true
     }
 
     fun download(
@@ -118,7 +119,8 @@ object KittenVoiceEngine {
         val target = modelDirectory(context)
         target.mkdirs()
         onProgress(80)
-        extractModelArchive(archive, target) { }
+        onProgress(80)
+        extractModelArchive(archive, target)
         onProgress(99)
         archive.delete()
 
@@ -128,7 +130,7 @@ object KittenVoiceEngine {
         onProgress(100)
     }
 
-    private fun extractModelArchive(archive: File, target: File, onProgress: (Int) -> Unit) {
+    private fun extractModelArchive(archive: File, target: File) {
         val canonicalRoot = target.canonicalFile
         var extractedBytes = 0L
         TarArchiveInputStream(
@@ -171,7 +173,6 @@ object KittenVoiceEngine {
                 }
             }
         }
-        onProgress(100)
     }
 
     private fun modelDirectory(context: Context): File =
@@ -280,7 +281,7 @@ object KittenVoiceEngine {
                 val chunkSize = minOf(4096, pcm.size - offset)
                 val written = track.write(pcm, offset, chunkSize, AudioTrack.WRITE_BLOCKING)
                 if (written < 0) throw IOException("Audio playback failed ($written)")
-                if (written == 0) break
+                if (written == 0) throw IOException("Audio output stopped unexpectedly")
                 offset += written
             }
             while (requestIds.get() == requestId &&
@@ -306,8 +307,7 @@ object KittenVoiceEngine {
             track?.flush()
             track?.stop()
         } catch (_: Exception) {
-        } finally {
-            // The synthesis worker releases the track after its write loop exits.
+            // The synthesis worker owns final release after its write loop exits.
         }
     }
 }
