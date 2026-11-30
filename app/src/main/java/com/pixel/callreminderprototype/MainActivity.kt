@@ -292,7 +292,41 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) {
             ReminderStore.scheduleAll(this)
             AutomationStore.scheduleAll(this)
+            promptForExactAlarmAccessIfNeeded()
         }
+    }
+
+    private fun promptForExactAlarmAccessIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        val alarmManager = getSystemService(android.app.AlarmManager::class.java) ?: return
+        if (alarmManager.canScheduleExactAlarms()) return
+        val hasScheduledItems = ReminderStore.all(this).any { it.enabled } ||
+            AutomationStore.all(this).any { it.enabled }
+        if (!hasScheduledItems) return
+
+        val prefs = getSharedPreferences("remindo_alarm_access", MODE_PRIVATE)
+        if (prefs.getBoolean("prompted", false)) return
+        prefs.edit().putBoolean("prompted", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle("Allow reliable reminder calls")
+            .setMessage(
+                "Android is currently limiting exact alarms. Allow Remindo under Alarms & reminders so scheduled reminder and automation calls can arrive close to their set times."
+            )
+            .setPositiveButton("Open settings") { _, _ ->
+                try {
+                    startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (error: Exception) {
+                    android.util.Log.e("RemindoAlarms", "Could not open exact-alarm settings", error)
+                }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     override fun onDestroy() {
