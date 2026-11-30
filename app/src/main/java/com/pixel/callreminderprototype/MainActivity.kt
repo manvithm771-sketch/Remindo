@@ -473,7 +473,9 @@ class MainActivity : Activity() {
                         hour = o.optInt("hour", 8).coerceIn(0, 23),
                         minute = o.optInt("minute", 0).coerceIn(0, 59),
                         language = o.optString("language", "en"), enabled = o.optBoolean("enabled", true),
-                        category = o.optString("category", "auto"), subtitle = o.optString("subtitle", ""),
+                        category = o.optString("category", "auto"),
+                        subtitle = o.optString("subtitle", ""),
+                        mealTiming = o.optString("mealTiming", ""),
                         days = days
                     ))
                 }
