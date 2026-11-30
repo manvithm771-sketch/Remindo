@@ -115,7 +115,23 @@ object ReminderStore {
                 else -> return
             }
         }
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                alarm.canScheduleExactAlarms()
+            ) {
+                alarm.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pending
+                )
+            } else {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+                android.util.Log.w("ReminderStore", "Exact alarm access unavailable; scheduled an inexact fallback")
+            }
+            android.util.Log.i("ReminderStore", "Scheduled reminder id=${item.id} at ${calendar.time}")
+        } catch (error: SecurityException) {
+            android.util.Log.e("ReminderStore", "Alarm scheduling failed for ${item.id}", error)
+        }
     }
 
     fun cancel(context: Context, id: String) {
