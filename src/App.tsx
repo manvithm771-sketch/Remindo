@@ -33,6 +33,8 @@ import { TodoEditorView } from "./components/TodoEditorView";
 import { TodoCalendarView } from "./components/TodoCalendarView";
 import { TodoProgressView } from "./components/TodoProgressView";
 import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
+import { OnboardingAccountView } from "./components/OnboardingAccountView";
+import { UserAccountStore } from "./services/storage";
 
 function resolveTab(screen: ActiveScreen): TabId {
   if (
@@ -57,6 +59,7 @@ function resolveTab(screen: ActiveScreen): TabId {
 
 export function App() {
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
+  const [userAccount, setUserAccount] = useState(() => UserAccountStore.get());
   const [reminders, setReminders] = useState<ReminderItem[]>(() =>
     ReminderStore.all()
   );
@@ -153,6 +156,14 @@ export function App() {
     else if (tab === "automation") setScreen({ kind: "automation" });
     else setScreen({ kind: "todo" });
   };
+
+  if (!userAccount) {
+    return (
+      <OnboardingAccountView
+        onComplete={(account) => setUserAccount(UserAccountStore.save(account))}
+      />
+    );
+  }
 
   return (
     <div
