@@ -70,7 +70,7 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
                 buildString {
                     append("It's time to take your tablet. ")
                     if (meal.isNotBlank()) {
-                        append(meal.replaceFirstChar { it.lowercase() })
+                        append(meal.lowercase())
                             .append(", ")
                     }
                     append("take ").append(tablet)
