@@ -58,27 +58,35 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
         val detail = item.subtitle.trim()
         return when (item.category.lowercase()) {
             "auto" -> {
-                // The exact text in "What Remind you" is the spoken task.
-                detail.ifBlank { title }
+                val reminderText = detail.ifBlank { title }
+                listOf(reminderText, "Believe in your efforts, move forward.")
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
             }
             "tablets" -> {
                 val meal = item.mealTiming.trim()
                 val tablet = title.ifBlank { "your tablet" }
                 val reason = detail
                 buildString {
-                    if (meal.isNotBlank()) append(meal).append(", ")
+                    append("It's time to take your tablet. ")
+                    if (meal.isNotBlank()) {
+                        append(meal.replaceFirstChar { it.lowercase() })
+                            .append(", ")
+                    }
                     append("take ").append(tablet)
                     if (reason.isNotBlank()) append(" because you have ").append(reason)
+                    append(". Have a good day, and take care!")
                 }
             }
             "hydration" -> {
                 val quantity = title.ifBlank { detail }.trim()
-                if (quantity.isBlank()) "Drink water."
-                else "Drink $quantity of water."
+                val amount = if (quantity.isBlank()) "some water" else "$quantity of water"
+                "Leave your work for a moment and take a refreshing water break. " +
+                    "Drink $amount. Then continue your work."
             }
-            else -> listOf(title, item.mealTiming.trim(), detail)
+            else -> listOf(title, "Don't push it to tomorrow; you can do it today.")
                 .filter { it.isNotBlank() }
-                .joinToString(". ")
+                .joinToString(" ")
         }
     }
 
