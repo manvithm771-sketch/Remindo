@@ -21,6 +21,7 @@ const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
 declare global {
   interface Window {
     RemindoNative?: {
+      getInstallIdentity(): string;
       getReminders(): string;
       replaceReminders(raw: string): string;
       getTodos(): string;
@@ -42,6 +43,28 @@ declare global {
     };
   }
 }
+
+
+export interface InstallIdentityInfo {
+  installationId: string;
+  firstInstalledAt: number;
+  appVersion: string;
+  storageScope: "this-device-installation";
+}
+
+/**
+ * Local-only installation identity. It is not a hardware identifier and is
+ * never sent to a server. A fresh installation on another phone gets a new ID.
+ */
+export const InstallIdentityStore = {
+  get(): InstallIdentityInfo | null {
+    if (!isNativeAndroid()) return null;
+    return nativeJson<InstallIdentityInfo | null>(
+      () => window.RemindoNative!.getInstallIdentity(),
+      null
+    );
+  },
+};
 
 function nativeJson<T>(method: (() => string) | undefined, fallback: T): T {
   try {
