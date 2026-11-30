@@ -53,11 +53,37 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun buildSpokenMessage(item: AutomationItem): String {
+        val title = item.title.trim()
+        val detail = item.subtitle.trim()
+        return when (item.category.lowercase()) {
+            "auto" -> {
+                // The exact text in "What Remind you" is the spoken task.
+                detail.ifBlank { title }
+            }
+            "tablets" -> {
+                val meal = item.mealTiming.trim()
+                val tablet = title.ifBlank { "your tablet" }
+                val reason = detail
+                buildString {
+                    if (meal.isNotBlank()) append(meal).append(", ")
+                    append("take ").append(tablet)
+                    if (reason.isNotBlank()) append(" because you take it for ").append(reason)
+                }
+            }
+            "hydration" -> {
+                val quantity = title.ifBlank { detail }.trim()
+                if (quantity.isBlank()) "Drink water."
+                else "Drink $quantity of water."
+            }
+            else -> listOf(title, item.mealTiming.trim(), detail)
+                .filter { it.isNotBlank() }
+                .joinToString(". ")
+        }
+    }
+
     private fun deliverReminder(context: Context, item: AutomationItem) {
-        val spoken = listOf(item.title, item.mealTiming, item.subtitle)
-            .filter { it.isNotBlank() }
-            .joinToString(". ")
-            .ifBlank { item.title }
+        val spoken = buildSpokenMessage(item)
         val historyId = CallHistoryStore.recordCall(
             context = context,
             title = item.title,
