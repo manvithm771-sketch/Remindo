@@ -18,6 +18,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.widget.FrameLayout
+import android.view.View
 import androidx.webkit.WebViewAssetLoader
 import java.util.Locale
 import org.json.JSONArray
@@ -30,6 +32,8 @@ import org.json.JSONObject
  */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var splashView: View
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -54,7 +58,7 @@ class MainActivity : Activity() {
             .build()
 
         webView = WebView(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
@@ -86,6 +90,13 @@ class MainActivity : Activity() {
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (::rootLayout.isInitialized && ::splashView.isInitialized) {
+                        rootLayout.removeView(splashView)
+                    }
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -110,7 +121,24 @@ class MainActivity : Activity() {
                 }
             }
         }
-        setContentView(webView)
+        rootLayout = FrameLayout(this)
+        rootLayout.setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
+        rootLayout.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        splashView = SplashBackgroundView(this)
+        rootLayout.addView(
+            splashView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        setContentView(rootLayout)
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
 
         val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
