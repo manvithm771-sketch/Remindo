@@ -204,10 +204,17 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                val voices = engine.voices
+                val allOfflineEnglishVoices = engine.voices
                     ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
                     ?.sortedWith(compareBy<android.speech.tts.Voice> { it.locale.country }.thenBy { it.name })
                     .orEmpty()
+                val likelyMaleVoices = allOfflineEnglishVoices.filter { voice ->
+                    val name = voice.name.lowercase(Locale.ROOT)
+                    listOf("male", "masculine", "man", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+                        .any { token -> name.contains(token) }
+                }
+                // Prefer voices explicitly identifiable as male; some Android engines do not expose gender metadata.
+                val voices = likelyMaleVoices.ifEmpty { allOfflineEnglishVoices }
                 if (voices.isEmpty()) {
                     Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
                     engine.shutdown()
@@ -217,7 +224,7 @@ class MainActivity : Activity() {
                     val country = voice.locale.getDisplayCountry(Locale.ENGLISH)
                         .ifBlank { voice.locale.toLanguageTag() }
                     val sameCountryBefore = voices.take(index).count { it.locale.country == voice.locale.country }
-                    "English ($country) · Voice ${sameCountryBefore + 1}"
+                    "Male-style English ($country) · Voice ${sameCountryBefore + 1}"
                 }.toTypedArray()
                 var selectedIndex = voices.indexOfFirst {
                     it.name == prefs.getString("english_voice_name", null)
@@ -238,7 +245,13 @@ class MainActivity : Activity() {
                         } else {
                             engine.voice = voice
                             engine.setSpeechRate(0.92f)
-                            engine.setPitch(1.0f)
+                            engine.setPitch(0.86f)
+                            engine.setAudioAttributes(
+                                android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
                             engine.speak(
                                 "Hello boss. This is a preview of this English voice. Your reminders will be spoken using this voice.",
                                 TextToSpeech.QUEUE_FLUSH, null, "voice-picker-preview"
