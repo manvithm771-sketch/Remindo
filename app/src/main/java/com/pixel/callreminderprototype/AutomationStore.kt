@@ -9,13 +9,11 @@ import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * Stores user-created daily automations.
+ * Stores the four user-configured daily automations.
  *
- * Supported actions:
- * - REMINDER: show the app's native reminder-call UI and speak a reminder.
- * - WEATHER: fetch the selected city's weather and speak it through that call.
- *
- * All schedules use the device's local time zone.
+ * Weather, Tablets, Auto and Hydration all repeat every day at their saved
+ * local device time until the user deletes them. The legacy days field is
+ * intentionally ignored so older weekday-only records become daily too.
  */
 data class AutomationItem(
     val id: String,
@@ -52,16 +50,6 @@ object AutomationStore {
             val array = JSONArray(raw)
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
-                val parsedDays = mutableListOf<Int>()
-                val daysArray = item.optJSONArray("days")
-                if (daysArray != null) {
-                    for (i in 0 until daysArray.length()) {
-                        val d = daysArray.optInt(i, -1)
-                        if (d in 0..6 && !parsedDays.contains(d)) {
-                            parsedDays.add(d)
-                        }
-                    }
-                }
                 result.add(
                     AutomationItem(
                         id = item.optString("id"),
@@ -75,7 +63,9 @@ object AutomationStore {
                         category = item.optString("category", "auto"),
                         subtitle = item.optString("subtitle", ""),
                         mealTiming = item.optString("mealTiming", ""),
-                        days = parsedDays
+                        // All four automation templates are daily. Ignore
+                        // any weekday restrictions saved by older versions.
+                        days = emptyList()
                     )
                 )
             }
@@ -98,11 +88,12 @@ object AutomationStore {
             "A reminder title is required"
         }
 
+        val dailyItem = item.copy(days = emptyList())
         val items = all(context)
-        val index = items.indexOfFirst { it.id == item.id }
-        if (index >= 0) items[index] = item else items.add(item)
+        val index = items.indexOfFirst { it.id == dailyItem.id }
+        if (index >= 0) items[index] = dailyItem else items.add(dailyItem)
         persist(context, items)
-        if (item.enabled) schedule(context, item) else cancel(context, item.id)
+        if (dailyItem.enabled) schedule(context, dailyItem) else cancel(context, dailyItem.id)
     }
 
     fun delete(context: Context, id: String) {
@@ -114,7 +105,7 @@ object AutomationStore {
         val items = all(context)
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
-        val updated = items[index].copy(enabled = enabled)
+        val updated = items[index].copy(enabled = enabled, days = emptyList())
         items[index] = updated
         persist(context, items)
         if (enabled) schedule(context, updated) else cancel(context, id)
@@ -146,14 +137,9 @@ object AutomationStore {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
-            if (item.days.isNotEmpty() && item.days.size < 7) {
-                var guard = 0
-                while (!item.days.contains(get(Calendar.DAY_OF_WEEK) - 1) && guard < 7) {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                    guard++
-                }
-            }
         }
+        // Schedule one occurrence. The receiver schedules the next day's
+        // occurrence before delivering this one, keeping the reminder alive.
         alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             next.timeInMillis,
@@ -161,16 +147,7 @@ object AutomationStore {
         )
     }
 
-    fun formatDaysLabel(days: List<Int>): String {
-        val unique = days.filter { it in 0..6 }.distinct()
-        if (unique.isEmpty() || unique.size >= 7) return "Every day"
-        val dayOrder = listOf(1, 2, 3, 4, 5, 6, 0)
-        val ordered = dayOrder.filter { unique.contains(it) }
-        if (ordered == listOf(1, 2, 3, 4, 5)) return "Weekdays"
-        if (ordered == listOf(6, 0)) return "Weekends"
-        val shortNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-        return ordered.joinToString(", ") { shortNames[it] }
-    }
+    fun formatDaysLabel(days: List<Int>): String = "Every day"
 
     fun cancel(context: Context, id: String) {
         val intent = Intent(context, AutomationAlarmReceiver::class.java)
@@ -202,9 +179,6 @@ object AutomationStore {
                     put("subtitle", item.subtitle)
                     if (item.mealTiming.isNotBlank()) {
                         put("mealTiming", item.mealTiming)
-                    }
-                    if (item.days.isNotEmpty()) {
-                        put("days", JSONArray(item.days))
                     }
                 }
             )
