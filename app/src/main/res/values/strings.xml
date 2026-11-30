@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Remindo</string>
+    <string name="app_description">Creates local reminder calls and user-requested weather briefings for a manually selected city. Weather data is fetched online. Does not place real telephone calls or access GPS location, contacts, SMS, camera, or microphone.</string>
+</resources>

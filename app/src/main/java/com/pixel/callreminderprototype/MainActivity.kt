@@ -1,0 +1,603 @@
+package com.pixel.callreminderprototype
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.telecom.PhoneAccount
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.speech.tts.TextToSpeech
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Android host for the React frontend built from the Google AI Studio UI.
+ * All visible product screens are rendered by the bundled web app.
+ * Android alarm, storage, weather and Telecom services remain native.
+ */
+class MainActivity : Activity() {
+    private lateinit var webView: WebView
+    private lateinit var telecom: TelecomManager
+    private lateinit var accountHandle: PhoneAccountHandle
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private val fileChooserRequest = 7401
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Create/read the per-install identity before any local data store is accessed.
+        InstallIdentity.initialize(this)
+        telecom = getSystemService(TelecomManager::class.java)
+        accountHandle = PhoneAccountHandle(
+            ComponentName(this, ReminderConnectionService::class.java),
+            "call_reminder_managed_account"
+        )
+
+        window.statusBarColor = android.graphics.Color.rgb(15, 15, 16)
+        window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
+        hideSystemNavigationBar()
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        webView = WebView(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            addJavascriptInterface(RemindoBridge(), "RemindoNative")
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    callback: ValueCallback<Array<Uri>>?,
+                    params: FileChooserParams?
+                ): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = callback
+                    return try {
+                        val intent = params?.createIntent()
+                            ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                type = "image/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                            }
+                        startActivityForResult(intent, fileChooserRequest)
+                        true
+                    } catch (_: Exception) {
+                        fileChooserCallback?.onReceiveValue(null)
+                        fileChooserCallback = null
+                        false
+                    }
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): android.webkit.WebResourceResponse? {
+                    val requestUrl = request?.url ?: return null
+                    return assetLoader.shouldInterceptRequest(requestUrl)
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return false
+                    return if (uri.scheme == "https" || uri.scheme == "http") {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    } else false
+                }
+            }
+        }
+        setContentView(webView)
+        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+
+        val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
+        if (!setupPrefs.getBoolean("calling_account_setup_opened", false)) {
+            setupPrefs.edit().putBoolean("calling_account_setup_opened", true).apply()
+            webView.postDelayed({ registerAccount(openSettings = true) }, 900L)
+        }
+    }
+
+    private fun hideSystemNavigationBar() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility =
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemNavigationBar()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == fileChooserRequest) {
+            val result = if (resultCode == RESULT_OK && data?.data != null) {
+                arrayOf(data.data!!)
+            } else null
+            fileChooserCallback?.onReceiveValue(result)
+            fileChooserCallback = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            ReminderStore.scheduleAll(this)
+            AutomationStore.scheduleAll(this)
+        }
+    }
+
+    override fun onDestroy() {
+        if (::webView.isInitialized) {
+            webView.removeJavascriptInterface("RemindoNative")
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+
+    private fun showVoicePicker() {
+        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(this) { status ->
+            runOnUiThread {
+                if (status != TextToSpeech.SUCCESS) {
+                    Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val voices = engine.voices
+                    ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                    ?.sortedWith(compareBy<android.speech.tts.Voice> { it.locale.country }.thenBy { it.name })
+                    .orEmpty()
+                if (voices.isEmpty()) {
+                    Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
+                    engine.shutdown()
+                    return@runOnUiThread
+                }
+                val labels = voices.mapIndexed { index, voice ->
+                    val country = voice.locale.getDisplayCountry(Locale.ENGLISH)
+                        .ifBlank { voice.locale.toLanguageTag() }
+                    val sameCountryBefore = voices.take(index).count { it.locale.country == voice.locale.country }
+                    "English ($country) · Voice ${sameCountryBefore + 1}"
+                }.toTypedArray()
+                var selectedIndex = voices.indexOfFirst {
+                    it.name == prefs.getString("english_voice_name", null)
+                }.let { if (it >= 0) it else 0 }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Choose an English voice")
+                    .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
+                    .setNeutralButton("Preview", null)
+                    .setPositiveButton("Use selected voice", null)
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        val voice = voices[selectedIndex]
+                        val result = engine.setLanguage(voice.locale)
+                        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            Toast.makeText(this, "This voice is not available for playback.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            engine.voice = voice
+                            engine.setSpeechRate(0.92f)
+                            engine.setPitch(1.0f)
+                            engine.speak(
+                                "Hello boss. This is a preview of this English voice. Your reminders will be spoken using this voice.",
+                                TextToSpeech.QUEUE_FLUSH, null, "voice-picker-preview"
+                            )
+                        }
+                    }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val voice = voices[selectedIndex]
+                        prefs.edit()
+                            .putString("english_voice_name", voice.name)
+                            .putString("english_voice_label", labels[selectedIndex])
+                            .apply()
+                        webView.evaluateJavascript(
+                            "window.dispatchEvent(new Event('remindo-voice-updated'))", null
+                        )
+                        engine.stop()
+                        dialog.dismiss()
+                    }
+                }
+                dialog.setOnDismissListener {
+                    engine.stop()
+                    engine.shutdown()
+                }
+                dialog.show()
+            }
+        }
+    }
+
+    private fun registerAccount(openSettings: Boolean) {
+        try {
+            val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build()
+            telecom.registerPhoneAccount(account)
+            if (openSettings) openCallingAccountsSettings()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Calling account setup error: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openCallingAccountsSettings() {
+        try {
+            startActivity(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Open Phone settings and find Calling Accounts.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun requestReminderCall(title: String, message: String): Boolean {
+        return try {
+            val extras = Bundle().apply {
+                putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title.ifBlank { "Reminder" })
+                putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
+                putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, message)
+            }
+            telecom.addNewIncomingCall(accountHandle, extras)
+            true
+        } catch (error: Exception) {
+            runOnUiThread {
+                Toast.makeText(this, "Could not start reminder call: ${error.message}", Toast.LENGTH_LONG).show()
+            }
+            false
+        }
+    }
+
+    inner class RemindoBridge {
+        @JavascriptInterface
+        fun getInstallIdentity(): String {
+            val identity = InstallIdentity.get(this@MainActivity)
+            return JSONObject()
+                .put("installationId", identity.installationId)
+                .put("firstInstalledAt", identity.firstInstalledAt)
+                .put("appVersion", identity.appVersion)
+                .put("storageScope", "this-device-installation")
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun getReminders(): String = JSONArray().also { array ->
+            ReminderStore.all(this@MainActivity).forEach { item ->
+                array.put(JSONObject().apply {
+                    put("id", item.id); put("title", item.title); put("timeMillis", item.timeMillis)
+                    put("language", item.language); put("repeat", item.repeat); put("enabled", item.enabled)
+                    put("description", item.description)
+                })
+            }
+        }.toString()
+
+        @JavascriptInterface
+        fun replaceReminders(raw: String): String {
+            return try {
+                val old = ReminderStore.all(this@MainActivity)
+                val parsed = JSONArray(raw)
+                val next = mutableListOf<ReminderItem>()
+                for (i in 0 until parsed.length()) {
+                    val o = parsed.getJSONObject(i)
+                    next.add(ReminderItem(
+                        id = o.optString("id"),
+                        title = o.optString("title"),
+                        timeMillis = o.optLong("timeMillis"),
+                        language = o.optString("language", "en"),
+                        repeat = o.optString("repeat", "None"),
+                        enabled = o.optBoolean("enabled", true),
+                        description = o.optString("description", "")
+                    ))
+                }
+                ReminderStore.saveAll(this@MainActivity, next)
+                old.filter { previous -> next.none { it.id == previous.id && it.enabled } }
+                    .forEach { ReminderStore.cancel(this@MainActivity, it.id) }
+                next.filter { it.enabled }.forEach { ReminderStore.schedule(this@MainActivity, it) }
+                getReminders()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save reminders").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun getTodos(): String = JSONArray().also { array ->
+            TodoStore.all(this@MainActivity).forEach { item ->
+                array.put(JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("completed", item.completed)
+                    put("createdAt", item.createdAt)
+                    if (item.dueAt != null) put("dueAt", item.dueAt)
+                })
+            }
+        }.toString()
+
+        @JavascriptInterface
+        fun replaceTodos(raw: String): String {
+            return try {
+                val parsed = JSONArray(raw)
+                val normalized = JSONArray()
+                for (i in 0 until parsed.length()) {
+                    val item = parsed.getJSONObject(i)
+                    val id = item.optString("id").trim()
+                    val title = item.optString("title").trim()
+                    if (id.isNotBlank() && title.isNotBlank()) {
+                        normalized.put(JSONObject().apply {
+                            put("id", id)
+                            put("title", title)
+                            put("completed", item.optBoolean("completed", false))
+                            put("createdAt", item.optLong("createdAt", System.currentTimeMillis()))
+                            if (item.has("dueAt") && !item.isNull("dueAt")) put("dueAt", item.optLong("dueAt"))
+                        })
+                    }
+                }
+                DurableJsonStore.write(this@MainActivity, "todos", normalized.toString())
+                getTodos()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save tasks").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun getCallHistory(): String = DurableJsonStore.read(this@MainActivity, "call-history", "[]")
+
+        @JavascriptInterface
+        fun replaceCallHistory(raw: String): String {
+            return try {
+                val parsed = JSONArray(raw)
+                val normalized = JSONArray()
+                val start = (parsed.length() - 200).coerceAtLeast(0)
+                for (i in start until parsed.length()) {
+                    val item = parsed.getJSONObject(i)
+                    val id = item.optString("id").trim()
+                    if (id.isNotBlank()) {
+                        normalized.put(JSONObject().apply {
+                            put("id", id)
+                            put("title", item.optString("title", "Reminder"))
+                            put("message", item.optString("message", ""))
+                            put("source", item.optString("source", "reminder"))
+                            put("status", item.optString("status", "ringing"))
+                            put("calledAt", item.optLong("calledAt", System.currentTimeMillis()))
+                            if (item.has("durationSeconds") && !item.isNull("durationSeconds")) {
+                                put("durationSeconds", item.optLong("durationSeconds").coerceAtLeast(0))
+                            }
+                        })
+                    }
+                }
+                DurableJsonStore.write(this@MainActivity, "call-history", normalized.toString())
+                getCallHistory()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save call history").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun getAutomations(): String = JSONArray().also { array ->
+            AutomationStore.all(this@MainActivity).forEach { item ->
+                array.put(JSONObject().apply {
+                    put("id", item.id); put("type", item.type); put("title", item.title)
+                    put("city", item.city); put("hour", item.hour); put("minute", item.minute)
+                    put("language", item.language); put("enabled", item.enabled)
+                    put("category", item.category); put("subtitle", item.subtitle)
+                    put("days", JSONArray(item.days))
+                })
+            }
+        }.toString()
+
+        @JavascriptInterface
+        fun replaceAutomations(raw: String): String {
+            return try {
+                val old = AutomationStore.all(this@MainActivity)
+                val parsed = JSONArray(raw)
+                val next = mutableListOf<AutomationItem>()
+                for (i in 0 until parsed.length()) {
+                    val o = parsed.getJSONObject(i)
+                    val days = mutableListOf<Int>()
+                    val dayArray = o.optJSONArray("days")
+                    if (dayArray != null) for (j in 0 until dayArray.length()) {
+                        val day = dayArray.optInt(j, -1)
+                        if (day in 0..6 && day !in days) days.add(day)
+                    }
+                    next.add(AutomationItem(
+                        id = o.optString("id"), type = o.optString("type", AutomationStore.TYPE_REMINDER),
+                        title = o.optString("title"), city = o.optString("city"),
+                        hour = o.optInt("hour", 8).coerceIn(0, 23),
+                        minute = o.optInt("minute", 0).coerceIn(0, 59),
+                        language = o.optString("language", "en"), enabled = o.optBoolean("enabled", true),
+                        category = o.optString("category", "auto"), subtitle = o.optString("subtitle", ""),
+                        days = days
+                    ))
+                }
+                old.forEach { previous ->
+                    if (next.none { it.id == previous.id }) AutomationStore.delete(this@MainActivity, previous.id)
+                }
+                next.forEach { AutomationStore.save(this@MainActivity, it) }
+                getAutomations()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save automations").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun getWeatherSettings(): String {
+            val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
+            return JSONObject().put("city", prefs.getString(WeatherAlarmReceiver.KEY_CITY, "") ?: "")
+                .put("language", prefs.getString(WeatherAlarmReceiver.KEY_LANGUAGE, "en") ?: "en")
+                .put("enabled", prefs.getBoolean(WeatherAlarmReceiver.KEY_ENABLED, false)).toString()
+        }
+
+        @JavascriptInterface
+        fun saveWeatherSettings(raw: String): String {
+            return try {
+                val o = JSONObject(raw)
+                val city = o.optString("city", "").trim()
+                val enabled = o.optBoolean("enabled", false)
+                val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
+                prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, city)
+                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, o.optString("language", "en"))
+                    .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, enabled).apply()
+                if (enabled && city.isNotBlank()) WeatherAlarmReceiver.scheduleNext(this@MainActivity)
+                else WeatherAlarmReceiver.cancelScheduled(this@MainActivity)
+                getWeatherSettings()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save weather settings").toString()
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        fun isCallingAccountEnabled(): Boolean {
+            return try {
+                telecom.callCapablePhoneAccounts.contains(accountHandle)
+            } catch (_: SecurityException) {
+                // Some Android builds restrict this Telecom status query.
+                // Do not let it prevent the React Settings screen from rendering.
+                false
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun openVoicePicker(): Boolean {
+            runOnUiThread { showVoicePicker() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun getVoiceSettings(): String {
+            val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+            val voiceName = prefs.getString("english_voice_name", null)
+            return JSONObject().put("voiceName", voiceName ?: JSONObject.NULL)
+                .put("voiceLabel", prefs.getString("english_voice_label", "Automatic device voice") ?: "Automatic device voice")
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun saveVoiceSettings(raw: String): String {
+            return try {
+                val o = JSONObject(raw)
+                getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit()
+                    .putString("english_voice_name", if (o.isNull("voiceName")) null else o.optString("voiceName"))
+                    .putString("english_voice_label", o.optString("voiceLabel", "Automatic device voice"))
+                    .apply()
+                getVoiceSettings()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save voice settings").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun requestIncomingCall(title: String, spokenMessage: String): Boolean =
+            requestReminderCall(title, spokenMessage)
+
+        @JavascriptInterface
+        fun testWeatherCall(city: String): Boolean {
+            val trimmed = city.trim()
+            if (trimmed.isBlank()) return false
+            WeatherAlarmReceiver.fetchAndCall(this@MainActivity, trimmed, "en")
+            return true
+        }
+
+        @JavascriptInterface
+        fun openCallingAccounts(): Boolean {
+            runOnUiThread { openCallingAccountsSettings() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun registerCallingAccount(): Boolean {
+            runOnUiThread { registerAccount(openSettings = true) }
+            return true
+        }
+
+        @JavascriptInterface
+        fun getUserAccount(): String {
+            // Migrate the previous SharedPreferences account exactly once.
+            if (!DurableJsonStore.exists(this@MainActivity, "user-account")) {
+                val legacy = getSharedPreferences("call_reminder_user_account", MODE_PRIVATE)
+                val firstName = legacy.getString("first_name", "") ?: ""
+                val phoneNumber = legacy.getString("phone_number", "") ?: ""
+                val email = legacy.getString("email", "") ?: ""
+                if (firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank()) {
+                    val migrated = JSONObject()
+                        .put("firstName", firstName.trim())
+                        .put("phoneNumber", phoneNumber.trim())
+                        .put("email", email.trim().lowercase(Locale.ROOT))
+                        .put("createdAt", legacy.getLong("created_at", System.currentTimeMillis()))
+                    DurableJsonStore.write(this@MainActivity, "user-account", migrated.toString())
+                }
+            }
+
+            val raw = DurableJsonStore.read(this@MainActivity, "user-account", "")
+            if (raw.isBlank()) return ""
+            return try {
+                val account = JSONObject(raw)
+                val firstName = account.optString("firstName", "").trim()
+                val phoneNumber = account.optString("phoneNumber", "").trim()
+                val email = account.optString("email", "").trim().lowercase(Locale.ROOT)
+                if (firstName.isBlank() || phoneNumber.isBlank() || email.isBlank()) return ""
+                JSONObject()
+                    .put("firstName", firstName)
+                    .put("phoneNumber", phoneNumber)
+                    .put("email", email)
+                    .put("createdAt", account.optLong("createdAt", System.currentTimeMillis()))
+                    .toString()
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun saveUserAccount(raw: String): String {
+            return try {
+                val o = JSONObject(raw)
+                val firstName = o.optString("firstName", "").trim()
+                val phoneNumber = o.optString("phoneNumber", "").trim()
+                val email = o.optString("email", "").trim().lowercase(Locale.ROOT)
+                require(firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank()) {
+                    "Name, phone number and email are required"
+                }
+                val createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                val account = JSONObject()
+                    .put("firstName", firstName)
+                    .put("phoneNumber", phoneNumber)
+                    .put("email", email)
+                    .put("createdAt", createdAt)
+                // AtomicFile + fsync: do not report account creation until committed.
+                DurableJsonStore.write(this@MainActivity, "user-account", account.toString())
+                getUserAccount()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save user account").toString()
+            }
+        }
+    }
+}
