@@ -541,19 +541,39 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun getUserAccount(): String {
-            val prefs = getSharedPreferences("call_reminder_user_account", MODE_PRIVATE)
-            val firstName = prefs.getString("first_name", "") ?: ""
-            val phoneNumber = prefs.getString("phone_number", "") ?: ""
-            val email = prefs.getString("email", "") ?: ""
-            if (firstName.isBlank() || phoneNumber.isBlank() || email.isBlank()) {
-                return ""
+            // Migrate the previous SharedPreferences account exactly once.
+            if (!DurableJsonStore.exists(this@MainActivity, "user-account")) {
+                val legacy = getSharedPreferences("call_reminder_user_account", MODE_PRIVATE)
+                val firstName = legacy.getString("first_name", "") ?: ""
+                val phoneNumber = legacy.getString("phone_number", "") ?: ""
+                val email = legacy.getString("email", "") ?: ""
+                if (firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank()) {
+                    val migrated = JSONObject()
+                        .put("firstName", firstName.trim())
+                        .put("phoneNumber", phoneNumber.trim())
+                        .put("email", email.trim().lowercase(Locale.ROOT))
+                        .put("createdAt", legacy.getLong("created_at", System.currentTimeMillis()))
+                    DurableJsonStore.write(this@MainActivity, "user-account", migrated.toString())
+                }
             }
-            return JSONObject()
-                .put("firstName", firstName)
-                .put("phoneNumber", phoneNumber)
-                .put("email", email)
-                .put("createdAt", prefs.getLong("created_at", System.currentTimeMillis()))
-                .toString()
+
+            val raw = DurableJsonStore.read(this@MainActivity, "user-account", "")
+            if (raw.isBlank()) return ""
+            return try {
+                val account = JSONObject(raw)
+                val firstName = account.optString("firstName", "").trim()
+                val phoneNumber = account.optString("phoneNumber", "").trim()
+                val email = account.optString("email", "").trim().lowercase(Locale.ROOT)
+                if (firstName.isBlank() || phoneNumber.isBlank() || email.isBlank()) return ""
+                JSONObject()
+                    .put("firstName", firstName)
+                    .put("phoneNumber", phoneNumber)
+                    .put("email", email)
+                    .put("createdAt", account.optLong("createdAt", System.currentTimeMillis()))
+                    .toString()
+            } catch (_: Exception) {
+                ""
+            }
         }
 
         @JavascriptInterface
@@ -563,13 +583,17 @@ class MainActivity : Activity() {
                 val firstName = o.optString("firstName", "").trim()
                 val phoneNumber = o.optString("phoneNumber", "").trim()
                 val email = o.optString("email", "").trim().lowercase(Locale.ROOT)
+                require(firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank()) {
+                    "Name, phone number and email are required"
+                }
                 val createdAt = o.optLong("createdAt", System.currentTimeMillis())
-                getSharedPreferences("call_reminder_user_account", MODE_PRIVATE).edit()
-                    .putString("first_name", firstName)
-                    .putString("phone_number", phoneNumber)
-                    .putString("email", email)
-                    .putLong("created_at", createdAt)
-                    .apply()
+                val account = JSONObject()
+                    .put("firstName", firstName)
+                    .put("phoneNumber", phoneNumber)
+                    .put("email", email)
+                    .put("createdAt", createdAt)
+                // AtomicFile + fsync: do not report account creation until committed.
+                DurableJsonStore.write(this@MainActivity, "user-account", account.toString())
                 getUserAccount()
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "Unable to save user account").toString()
