@@ -14,6 +14,7 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -50,6 +51,15 @@ class MainActivity : Activity() {
     private var accountSetupPending = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequest = 7401
+    private data class PendingWebSpeech(
+        val text: String,
+        val rate: Float,
+        val pitch: Float,
+        val utteranceId: String
+    )
+    private var webSpeechTts: TextToSpeech? = null
+    private var webSpeechTtsReady = false
+    private var pendingWebSpeech: PendingWebSpeech? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -160,6 +170,7 @@ class MainActivity : Activity() {
             )
         )
         setContentView(rootLayout)
+        initializeWebSpeechEngine()
 
         val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
         accountSetupPending = !setupPrefs.getBoolean("calling_account_setup_opened", false)
@@ -303,9 +314,127 @@ class MainActivity : Activity() {
             webView.removeJavascriptInterface("RemindoNative")
             webView.destroy()
         }
+        webSpeechTts?.stop()
+        webSpeechTts?.shutdown()
+        webSpeechTts = null
+        webSpeechTtsReady = false
+        pendingWebSpeech = null
         super.onDestroy()
     }
 
+
+    private fun hasMaleVoiceHint(name: String): Boolean {
+        val normalized = name.lowercase(Locale.ROOT)
+        return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+            .any { token -> normalized.contains(token) }
+    }
+
+    private fun orderedOfflineEnglishVoices(engine: TextToSpeech): List<android.speech.tts.Voice> {
+        return engine.voices
+            ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+            ?.sortedWith(
+                compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                    .thenByDescending { it.quality }
+                    .thenByDescending { it.locale.country == "IN" }
+                    .thenBy { it.name }
+            )
+            .orEmpty()
+    }
+
+    private fun configureWebSpeechEngine() {
+        val engine = webSpeechTts ?: return
+        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+        val savedName = prefs.getString("english_voice_name", null)
+        val voices = orderedOfflineEnglishVoices(engine)
+        val selected = voices.firstOrNull { it.name == savedName } ?: voices.firstOrNull()
+        if (selected != null) {
+            engine.setLanguage(selected.locale)
+            engine.voice = selected
+        } else {
+            engine.setLanguage(Locale("en", "IN"))
+        }
+        engine.setSpeechRate(0.96f)
+        engine.setPitch(1.0f)
+        engine.setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                if (!utteranceId.isNullOrBlank()) dispatchWebSpeechEvent("start", utteranceId)
+            }
+
+            override fun onDone(utteranceId: String?) {
+                if (!utteranceId.isNullOrBlank()) dispatchWebSpeechEvent("done", utteranceId)
+            }
+
+            override fun onError(utteranceId: String?) {
+                if (!utteranceId.isNullOrBlank()) dispatchWebSpeechEvent("error", utteranceId)
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (!utteranceId.isNullOrBlank()) dispatchWebSpeechEvent("stopped", utteranceId)
+            }
+        })
+    }
+
+    private fun initializeWebSpeechEngine() {
+        if (webSpeechTts != null) return
+        webSpeechTts = TextToSpeech(this) { status ->
+            runOnUiThread {
+                if (status == TextToSpeech.SUCCESS) {
+                    webSpeechTtsReady = true
+                    configureWebSpeechEngine()
+                    val pending = pendingWebSpeech
+                    pendingWebSpeech = null
+                    if (pending != null) speakWithWebSpeechEngine(pending)
+                } else {
+                    webSpeechTtsReady = false
+                    pendingWebSpeech?.let { dispatchWebSpeechEvent("error", it.utteranceId) }
+                    pendingWebSpeech = null
+                }
+            }
+        }
+    }
+
+    private fun dispatchWebSpeechEvent(type: String, utteranceId: String) {
+        if (!::webView.isInitialized) return
+        val detail = JSONObject().put("type", type).put("id", utteranceId).toString()
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('remindo-native-speech', { detail: $detail }));",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun speakWithWebSpeechEngine(request: PendingWebSpeech) {
+        val engine = webSpeechTts
+        if (engine == null || !webSpeechTtsReady) {
+            pendingWebSpeech = request
+            return
+        }
+        engine.setSpeechRate(request.rate)
+        engine.setPitch(request.pitch)
+        val result = engine.speak(
+            request.text,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            request.utteranceId
+        )
+        if (result == TextToSpeech.ERROR) {
+            dispatchWebSpeechEvent("error", request.utteranceId)
+        }
+    }
+
+    private fun stopWebSpeechEngine() {
+        pendingWebSpeech = null
+        runOnUiThread { webSpeechTts?.stop() }
+    }
 
     private fun showVoicePicker() {
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
@@ -316,17 +445,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Could not open the phone's speech engine.", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                val allOfflineEnglishVoices = engine.voices
-                    ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                    ?.sortedWith(compareBy<android.speech.tts.Voice> { it.locale.country }.thenBy { it.name })
-                    .orEmpty()
-                val likelyMaleVoices = allOfflineEnglishVoices.filter { voice ->
-                    val name = voice.name.lowercase(Locale.ROOT)
-                    listOf("male", "masculine", "man", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
-                        .any { token -> name.contains(token) }
-                }
-                // Prefer voices explicitly identifiable as male; some Android engines do not expose gender metadata.
-                val voices = likelyMaleVoices.ifEmpty { allOfflineEnglishVoices }
+                val voices = orderedOfflineEnglishVoices(engine)
                 if (voices.isEmpty()) {
                     Toast.makeText(this, "No offline English voices are installed. Install one in Android Text-to-speech settings.", Toast.LENGTH_LONG).show()
                     engine.shutdown()
@@ -336,7 +455,8 @@ class MainActivity : Activity() {
                     val country = voice.locale.getDisplayCountry(Locale.ENGLISH)
                         .ifBlank { voice.locale.toLanguageTag() }
                     val sameCountryBefore = voices.take(index).count { it.locale.country == voice.locale.country }
-                    "Male-style English ($country) · Voice ${sameCountryBefore + 1}"
+                    val quality = if (voice.quality >= android.speech.tts.Voice.QUALITY_HIGH) "High quality" else "Standard quality"
+                    "English ($country) · Voice ${sameCountryBefore + 1} · $quality"
                 }.toTypedArray()
                 var selectedIndex = voices.indexOfFirst {
                     it.name == prefs.getString("english_voice_name", null)
@@ -356,8 +476,8 @@ class MainActivity : Activity() {
                             Toast.makeText(this, "This voice is not available for playback.", Toast.LENGTH_SHORT).show()
                         } else {
                             engine.voice = voice
-                            engine.setSpeechRate(0.92f)
-                            engine.setPitch(0.86f)
+                            engine.setSpeechRate(0.96f)
+                            engine.setPitch(1.0f)
                             engine.setAudioAttributes(
                                 android.media.AudioAttributes.Builder()
                                     .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -376,6 +496,7 @@ class MainActivity : Activity() {
                             .putString("english_voice_name", voice.name)
                             .putString("english_voice_label", labels[selectedIndex])
                             .apply()
+                        if (webSpeechTtsReady) configureWebSpeechEngine()
                         webView.evaluateJavascript(
                             "window.dispatchEvent(new Event('remindo-voice-updated'))", null
                         )
@@ -669,6 +790,28 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "Unable to save voice settings").toString()
             }
+        }
+
+        @JavascriptInterface
+        fun speakText(text: String, rate: Float, pitch: Float, utteranceId: String): Boolean {
+            val cleanText = text.trim().take(4000)
+            if (cleanText.isBlank()) return false
+            val request = PendingWebSpeech(
+                text = cleanText,
+                rate = rate.coerceIn(0.5f, 2.0f),
+                pitch = pitch.coerceIn(0.5f, 2.0f),
+                utteranceId = utteranceId.ifBlank { "remindo-${System.currentTimeMillis()}" }.take(100)
+            )
+            runOnUiThread {
+                if (webSpeechTtsReady) speakWithWebSpeechEngine(request)
+                else pendingWebSpeech = request
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopSpeech() {
+            stopWebSpeechEngine()
         }
 
         @JavascriptInterface
