@@ -15,10 +15,10 @@ import android.telecom.TelecomManager
 import android.util.Log
 import java.util.Locale
 
-private fun isLikelyMaleVoice(voice: android.speech.tts.Voice): Boolean {
-    val name = voice.name.lowercase(Locale.ROOT)
-    return listOf("male", "masculine", "man", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
-        .any { token -> name.contains(token) }
+private fun hasMaleVoiceHint(name: String): Boolean {
+    val normalized = name.lowercase(Locale.ROOT)
+    return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+        .any { token -> normalized.contains(token) }
 }
 
 /**
@@ -68,18 +68,9 @@ class ReminderConnectionService : ConnectionService() {
                     if (connectionEnded) return@TextToSpeech
 
                     if (result == TextToSpeech.SUCCESS) {
-                        val locale = if (language == "kn") Locale("kn", "IN") else Locale("en", "IN")
-                        val languageResult = textToSpeech?.setLanguage(locale)
-                        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
-                            languageResult == TextToSpeech.LANG_NOT_SUPPORTED
-                        ) {
-                            Log.e(TAG, "Selected offline TTS language is unavailable: $locale")
-                            return@TextToSpeech
-                        }
-
-                        textToSpeech?.setSpeechRate(0.92f)
-                        // A slightly lower pitch helps avoid the default high-pitched device voice.
-                        textToSpeech?.setPitch(0.86f)
+                        val requestedLocale = Locale("en", "IN")
+                        textToSpeech?.setSpeechRate(0.96f)
+                        textToSpeech?.setPitch(1.0f)
                         textToSpeech?.setAudioAttributes(
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -90,29 +81,35 @@ class ReminderConnectionService : ConnectionService() {
                         val settings = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
                         val savedVoiceName = settings.getString("english_voice_name", null)
                         val availableOfflineVoices = textToSpeech?.voices
-                            ?.filter {
-                                it.locale.language == locale.language &&
-                                    !it.isNetworkConnectionRequired
-                            }.orEmpty()
-                        val likelyMaleVoices = availableOfflineVoices.filter(::isLikelyMaleVoice)
-                        val selectedVoice = if (locale.language == "en" && !savedVoiceName.isNullOrBlank()) {
-                            availableOfflineVoices.firstOrNull {
-                                it.name == savedVoiceName && (likelyMaleVoices.isEmpty() || isLikelyMaleVoice(it))
-                            }
-                        } else null
-                        val offlineVoice = selectedVoice ?: (likelyMaleVoices.ifEmpty { availableOfflineVoices }).maxWithOrNull(
-                            compareBy<android.speech.tts.Voice> { it.quality }
-                                .thenBy { it.locale.country == locale.country }
-                        )
+                            ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                            .orEmpty()
+                        val selectedVoice = availableOfflineVoices.firstOrNull {
+                            !savedVoiceName.isNullOrBlank() && it.name == savedVoiceName
+                        }
+                        val fallbackVoice = availableOfflineVoices.sortedWith(
+                            compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                                .thenByDescending { it.quality }
+                                .thenByDescending { it.locale.country == "IN" }
+                                .thenBy { it.name }
+                        ).firstOrNull()
+                        val offlineVoice = selectedVoice ?: fallbackVoice
 
                         if (offlineVoice != null) {
+                            textToSpeech?.setLanguage(offlineVoice.locale)
                             textToSpeech?.voice = offlineVoice
                             Log.i(
                                 TAG,
-                                "Selected offline TTS voice: ${offlineVoice.name}; quality=${offlineVoice.quality}"
+                                "Selected offline English TTS voice: ${offlineVoice.name}; quality=${offlineVoice.quality}"
                             )
                         } else {
-                            Log.w(TAG, "No matching offline voice listed for $locale; using engine default")
+                            val languageResult = textToSpeech?.setLanguage(requestedLocale)
+                            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+                                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                            ) {
+                                Log.e(TAG, "No offline English TTS voice is installed")
+                                return@TextToSpeech
+                            }
+                            Log.w(TAG, "No offline English voice listed; using the device English default")
                         }
 
                         ttsReady = true
