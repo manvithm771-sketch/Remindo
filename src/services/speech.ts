@@ -1,5 +1,36 @@
 import { VoiceSettingsStore } from "./storage";
 
+type NativeSpeechCallbacks = {
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: () => void;
+};
+
+const nativeSpeechCallbacks = new Map<string, NativeSpeechCallbacks>();
+let nativeSpeechListenerReady = false;
+let nativeSpeechCounter = 0;
+
+function attachNativeSpeechListener(): void {
+  if (typeof window === "undefined" || nativeSpeechListenerReady) return;
+  window.addEventListener("remindo-native-speech", (event: Event) => {
+    const detail = (event as CustomEvent<{ id: string; type: string }>).detail;
+    if (!detail?.id) return;
+    const callbacks = nativeSpeechCallbacks.get(detail.id);
+    if (!callbacks) return;
+    if (detail.type === "start") callbacks.onStart?.();
+    else if (detail.type === "done") {
+      callbacks.onEnd?.();
+      nativeSpeechCallbacks.delete(detail.id);
+    } else if (detail.type === "error") {
+      callbacks.onError?.();
+      nativeSpeechCallbacks.delete(detail.id);
+    } else if (detail.type === "stopped") {
+      nativeSpeechCallbacks.delete(detail.id);
+    }
+  });
+  nativeSpeechListenerReady = true;
+}
+
 export interface EnglishVoiceOption {
   voice: SpeechSynthesisVoice;
   label: string;
@@ -95,10 +126,27 @@ export function speakText(
     onError?: () => void;
   }
 ): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return false;
+  if (typeof window === "undefined") return false;
+
+  if (!options?.voice && window.RemindoNative?.speakText) {
+    attachNativeSpeechListener();
+    const utteranceId = `remindo-web-${Date.now()}-${++nativeSpeechCounter}`;
+    nativeSpeechCallbacks.set(utteranceId, {
+      onStart: options?.onStart,
+      onEnd: options?.onEnd,
+      onError: options?.onError,
+    });
+    const accepted = window.RemindoNative.speakText(
+      text,
+      options?.rate ?? 0.95,
+      options?.pitch ?? 1.0,
+      utteranceId
+    );
+    if (accepted) return true;
+    nativeSpeechCallbacks.delete(utteranceId);
   }
 
+  if (!("speechSynthesis" in window)) return false;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const chosenVoice = options?.voice ?? resolveSelectedVoice();
@@ -120,9 +168,10 @@ export function speakText(
 }
 
 export function stopSpeech(): void {
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
+  if (typeof window === "undefined") return;
+  window.RemindoNative?.stopSpeech?.();
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  nativeSpeechCallbacks.clear();
 }
 
 class RingtonePlayer {
