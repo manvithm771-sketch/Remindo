@@ -140,11 +140,28 @@ object AutomationStore {
         }
         // Schedule one occurrence. The receiver schedules the next day's
         // occurrence before delivering this one, keeping the reminder alive.
-        alarmManager.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            next.timeInMillis,
-            pending
-        )
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                alarmManager.canScheduleExactAlarms()
+            ) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    next.timeInMillis,
+                    pending
+                )
+            } else {
+                // Keep a fallback alarm while the user has not granted exact-alarm access.
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    next.timeInMillis,
+                    pending
+                )
+                android.util.Log.w("DailyAutomation", "Exact alarm access unavailable; scheduled an inexact fallback")
+            }
+            android.util.Log.i("DailyAutomation", "Scheduled ${item.category} id=${item.id} at ${next.time}")
+        } catch (error: SecurityException) {
+            android.util.Log.e("DailyAutomation", "Alarm scheduling failed for ${item.id}", error)
+        }
     }
 
     fun formatDaysLabel(days: List<Int>): String = "Every day"
