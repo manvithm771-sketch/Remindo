@@ -1,5 +1,6 @@
 package com.pixel.callreminderprototype
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -471,6 +472,7 @@ class MainActivity : Activity() {
             }
         }
 
+        @SuppressLint("MissingPermission")
         @JavascriptInterface
         fun isCallingAccountEnabled(): Boolean {
             return try {
@@ -535,6 +537,43 @@ class MainActivity : Activity() {
         fun registerCallingAccount(): Boolean {
             runOnUiThread { registerAccount(openSettings = true) }
             return true
+        }
+
+        @JavascriptInterface
+        fun getUserAccount(): String {
+            val prefs = getSharedPreferences("call_reminder_user_account", MODE_PRIVATE)
+            val firstName = prefs.getString("first_name", "") ?: ""
+            val phoneNumber = prefs.getString("phone_number", "") ?: ""
+            val email = prefs.getString("email", "") ?: ""
+            if (firstName.isBlank() || phoneNumber.isBlank() || email.isBlank()) {
+                return ""
+            }
+            return JSONObject()
+                .put("firstName", firstName)
+                .put("phoneNumber", phoneNumber)
+                .put("email", email)
+                .put("createdAt", prefs.getLong("created_at", System.currentTimeMillis()))
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun saveUserAccount(raw: String): String {
+            return try {
+                val o = JSONObject(raw)
+                val firstName = o.optString("firstName", "").trim()
+                val phoneNumber = o.optString("phoneNumber", "").trim()
+                val email = o.optString("email", "").trim().lowercase(Locale.ROOT)
+                val createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                getSharedPreferences("call_reminder_user_account", MODE_PRIVATE).edit()
+                    .putString("first_name", firstName)
+                    .putString("phone_number", phoneNumber)
+                    .putString("email", email)
+                    .putLong("created_at", createdAt)
+                    .apply()
+                getUserAccount()
+            } catch (error: Exception) {
+                JSONObject().put("error", error.message ?: "Unable to save user account").toString()
+            }
         }
     }
 }

@@ -96,3 +96,10 @@ export interface IncomingCallPayload {
   spokenMessage: string;
   source: CallHistorySource;
 }
+
+export interface UserAccount {
+  firstName: string;
+  phoneNumber: string;
+  email: string;
+  createdAt: number;
+}

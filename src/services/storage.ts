@@ -6,6 +6,7 @@ import type {
   ReminderItem,
   RepeatMode,
   TodoItem,
+  UserAccount,
   VoiceSettings,
   WeatherSettings,
 } from "../types/reminder";
@@ -17,6 +18,9 @@ const CALL_HISTORY_KEY = "pixel_call_reminder_history";
 const WEATHER_KEY = "call_reminder_weather_prefs";
 const VOICE_KEY = "call_reminder_voice_settings";
 const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
+const USER_ACCOUNT_KEY = "remindo_user_account";
+const PROFILE_NAME_KEY = "remindo_profile_name";
+const PROFILE_HANDLE_KEY = "remindo_profile_handle";
 
 declare global {
   interface Window {
@@ -40,6 +44,8 @@ declare global {
       registerCallingAccount(): boolean;
       isCallingAccountEnabled(): boolean;
       openVoicePicker(): boolean;
+      getUserAccount?(): string;
+      saveUserAccount?(raw: string): string;
     };
   }
 }
@@ -559,5 +565,75 @@ export const CallHistoryStore = {
   clear(): CallHistoryItem[] {
     this.saveAll([]);
     return [];
+  },
+};
+
+export const UserAccountStore = {
+  get(): UserAccount | null {
+    const rawNative =
+      typeof window !== "undefined" && window.RemindoNative?.getUserAccount
+        ? nativeJson<Partial<UserAccount> | null>(
+            () => window.RemindoNative!.getUserAccount!(),
+            null
+          )
+        : null;
+    const parsed =
+      rawNative && rawNative.firstName
+        ? rawNative
+        : safeParse<Partial<UserAccount> | null>(
+            typeof localStorage !== "undefined"
+              ? localStorage.getItem(USER_ACCOUNT_KEY)
+              : null,
+            null
+          );
+
+    if (
+      !parsed ||
+      typeof parsed.firstName !== "string" ||
+      !parsed.firstName.trim() ||
+      typeof parsed.phoneNumber !== "string" ||
+      !parsed.phoneNumber.trim() ||
+      typeof parsed.email !== "string" ||
+      !parsed.email.trim()
+    ) {
+      return null;
+    }
+
+    return {
+      firstName: parsed.firstName.trim(),
+      phoneNumber: parsed.phoneNumber.trim(),
+      email: parsed.email.trim(),
+      createdAt: Number(parsed.createdAt ?? Date.now()),
+    };
+  },
+
+  save(account: Omit<UserAccount, "createdAt">): UserAccount {
+    const record: UserAccount = {
+      firstName: account.firstName.trim(),
+      phoneNumber: account.phoneNumber.trim(),
+      email: account.email.trim().toLowerCase(),
+      createdAt: Date.now(),
+    };
+    const serialized = JSON.stringify(record);
+    try {
+      localStorage.setItem(USER_ACCOUNT_KEY, serialized);
+      if (!localStorage.getItem(PROFILE_NAME_KEY)) {
+        localStorage.setItem(PROFILE_NAME_KEY, record.firstName);
+      }
+      if (!localStorage.getItem(PROFILE_HANDLE_KEY)) {
+        localStorage.setItem(PROFILE_HANDLE_KEY, record.email);
+      }
+      window.dispatchEvent(new Event("remindo-profile-updated"));
+    } catch {
+      // Ignore storage quota restrictions
+    }
+    if (isNativeAndroid() && window.RemindoNative?.saveUserAccount) {
+      try {
+        window.RemindoNative.saveUserAccount(serialized);
+      } catch {
+        // Fallback to localStorage already persisted above
+      }
+    }
+    return record;
   },
 };
