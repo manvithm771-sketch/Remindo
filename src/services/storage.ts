@@ -44,6 +44,8 @@ declare global {
       registerCallingAccount(): boolean;
       isCallingAccountEnabled(): boolean;
       openVoicePicker(): boolean;
+      speakText(text: string, rate: number, pitch: number, utteranceId: string): boolean;
+      stopSpeech(): void;
       getUserAccount?(): string;
       saveUserAccount?(raw: string): string;
     };
