@@ -315,7 +315,6 @@ class MainActivity : Activity() {
             webView.removeJavascriptInterface("RemindoNative")
             webView.destroy()
         }
-        KittenVoiceEngine.stop()
         webSpeechTts?.stop()
         webSpeechTts?.shutdown()
         webSpeechTts = null
