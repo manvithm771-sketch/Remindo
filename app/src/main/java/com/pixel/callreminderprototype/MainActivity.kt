@@ -448,6 +448,7 @@ class MainActivity : Activity() {
                     put("city", item.city); put("hour", item.hour); put("minute", item.minute)
                     put("language", item.language); put("enabled", item.enabled)
                     put("category", item.category); put("subtitle", item.subtitle)
+                    put("mealTiming", item.mealTiming)
                     put("days", JSONArray(item.days))
                 })
             }
