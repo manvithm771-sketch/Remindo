@@ -36,6 +36,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Create/read the per-install identity before any local data store is accessed.
+        InstallIdentity.initialize(this)
         telecom = getSystemService(TelecomManager::class.java)
         accountHandle = PhoneAccountHandle(
             ComponentName(this, ReminderConnectionService::class.java),
@@ -274,6 +276,17 @@ class MainActivity : Activity() {
     }
 
     inner class RemindoBridge {
+        @JavascriptInterface
+        fun getInstallIdentity(): String {
+            val identity = InstallIdentity.get(this@MainActivity)
+            return JSONObject()
+                .put("installationId", identity.installationId)
+                .put("firstInstalledAt", identity.firstInstalledAt)
+                .put("appVersion", identity.appVersion)
+                .put("storageScope", "this-device-installation")
+                .toString()
+        }
+
         @JavascriptInterface
         fun getReminders(): String = JSONArray().also { array ->
             ReminderStore.all(this@MainActivity).forEach { item ->
