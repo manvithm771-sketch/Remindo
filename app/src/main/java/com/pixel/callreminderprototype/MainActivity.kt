@@ -42,7 +42,6 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var rootLayout: FrameLayout
-    private lateinit var splashView: View
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
     private lateinit var connectivityManager: ConnectivityManager
@@ -116,9 +115,6 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (::rootLayout.isInitialized && ::splashView.isInitialized) {
-                        rootLayout.removeView(splashView)
-                    }
                 }
 
                 override fun shouldInterceptRequest(
@@ -149,14 +145,6 @@ class MainActivity : Activity() {
         rootLayout.setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
         rootLayout.addView(
             webView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        splashView = SplashBackgroundView(this)
-        rootLayout.addView(
-            splashView,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
