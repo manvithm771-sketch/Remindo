@@ -2,10 +2,8 @@ package com.pixel.callreminderprototype
 
 import android.media.AudioAttributes
 import android.media.AudioManager
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
 import android.telecom.Connection
 import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
@@ -13,13 +11,6 @@ import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
-import java.util.Locale
-
-private fun hasMaleVoiceHint(name: String): Boolean {
-    val normalized = name.lowercase(Locale.ROOT)
-    return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
-        .any { token -> normalized.contains(token) }
-}
 
 /**
  * Handles only a locally generated reminder-call connection.
@@ -48,8 +39,6 @@ class ReminderConnectionService : ConnectionService() {
 
         return object : Connection() {
             private val mainHandler = Handler(Looper.getMainLooper())
-            private var textToSpeech: TextToSpeech? = null
-            private var ttsReady = false
             private var oneSecondAfterAnswer = false
             private var connectionEnded = false
             private var answeredAtMs = 0L
@@ -63,61 +52,7 @@ class ReminderConnectionService : ConnectionService() {
                 setCallerDisplayName(title, TelecomManager.PRESENTATION_ALLOWED)
                 setRinging()
 
-                // Use only an installed offline voice; no network voice is selected.
-                textToSpeech = TextToSpeech(this@ReminderConnectionService) { result ->
-                    if (connectionEnded) return@TextToSpeech
 
-                    if (result == TextToSpeech.SUCCESS) {
-                        val requestedLocale = Locale("en", "IN")
-                        textToSpeech?.setSpeechRate(0.96f)
-                        textToSpeech?.setPitch(1.0f)
-                        textToSpeech?.setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build()
-                        )
-
-                        val settings = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-                        val savedVoiceName = settings.getString("english_voice_name", null)
-                        val availableOfflineVoices = textToSpeech?.voices
-                            ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                            .orEmpty()
-                        val selectedVoice = availableOfflineVoices.firstOrNull {
-                            !savedVoiceName.isNullOrBlank() && it.name == savedVoiceName
-                        }
-                        val fallbackVoice = availableOfflineVoices.sortedWith(
-                            compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
-                                .thenByDescending { it.quality }
-                                .thenByDescending { it.locale.country == "IN" }
-                                .thenBy { it.name }
-                        ).firstOrNull()
-                        val offlineVoice = selectedVoice ?: fallbackVoice
-
-                        if (offlineVoice != null) {
-                            textToSpeech?.setLanguage(offlineVoice.locale)
-                            textToSpeech?.voice = offlineVoice
-                            Log.i(
-                                TAG,
-                                "Selected offline English TTS voice: ${offlineVoice.name}; quality=${offlineVoice.quality}"
-                            )
-                        } else {
-                            val languageResult = textToSpeech?.setLanguage(requestedLocale)
-                            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
-                                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
-                            ) {
-                                Log.e(TAG, "No offline English TTS voice is installed")
-                                return@TextToSpeech
-                            }
-                            Log.w(TAG, "No offline English voice listed; using the device English default")
-                        }
-
-                        ttsReady = true
-                        speakIfReady()
-                    } else {
-                        Log.e(TAG, "TextToSpeech initialization failed: $result")
-                    }
-                }
             }
 
             override fun onAnswer() {
@@ -132,9 +67,7 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             private fun speakIfReady() {
-                if (connectionEnded || !oneSecondAfterAnswer ||
-                    (!ttsReady && !KittenVoiceEngine.isModelReady(this@ReminderConnectionService))
-                ) return
+                if (connectionEnded || !oneSecondAfterAnswer) return
 
                 val currentTime = java.time.LocalTime.now()
                 val greeting = when {
@@ -152,51 +85,40 @@ class ReminderConnectionService : ConnectionService() {
                     .joinToString(" ")
 
                 if (KittenVoiceEngine.isModelReady(this@ReminderConnectionService)) {
-                    raiseCallVolumeForAnnouncement()
-                    val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-                        .getInt("kitten_voice_sid", 0)
-                    val accepted = KittenVoiceEngine.speak(
+                    speakNeuralAnnouncement(spokenText)
+                } else {
+                    Log.i(TAG, "Neural voice model missing; downloading before announcement")
+                    KittenVoiceEngine.download(
                         this@ReminderConnectionService,
-                        spokenText,
-                        sid,
-                        speed = 0.96f,
-                        usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                        onProgress = {},
+                        onComplete = { speakNeuralAnnouncement(spokenText) },
                         onError = { error ->
-                            Log.e(TAG, "Neural voice failed; falling back to Android TTS: $error")
-                            mainHandler.post {
-                                if (!connectionEnded && ttsReady) {
-                                    val fallbackParams = Bundle().apply {
-                                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
-                                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_VOICE_CALL)
-                                    }
-                                    textToSpeech?.speak(
-                                        spokenText,
-                                        TextToSpeech.QUEUE_FLUSH,
-                                        fallbackParams,
-                                        "call-reminder-announcement-fallback"
-                                    )
-                                }
-                            }
+                            Log.e(TAG, "Unable to prepare male neural voice; no system-voice fallback: $error")
                         }
                     )
-                    if (accepted) {
-                        Log.i(TAG, "Started offline Kitten neural English announcement; speaker=$sid")
-                        return
-                    }
                 }
+            }
 
+            private fun speakNeuralAnnouncement(spokenText: String) {
+                if (connectionEnded) return
                 raiseCallVolumeForAnnouncement()
-                val speechParams = Bundle().apply {
-                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
-                    putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_VOICE_CALL)
-                }
-                val result = textToSpeech?.speak(
+                val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+                    .getInt("kitten_voice_sid", 0)
+                val accepted = KittenVoiceEngine.speak(
+                    this@ReminderConnectionService,
                     spokenText,
-                    TextToSpeech.QUEUE_FLUSH,
-                    speechParams,
-                    "call-reminder-announcement"
+                    sid,
+                    speed = 0.96f,
+                    usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                    onError = { error ->
+                        Log.e(TAG, "Male neural voice synthesis failed; no system-voice fallback: $error")
+                    }
                 )
-                Log.i(TAG, "Started local $language announcement; result=$result")
+                if (accepted) {
+                    Log.i(TAG, "Started offline Kitten male neural English announcement; speaker=$sid")
+                } else {
+                    Log.e(TAG, "Male neural voice engine rejected announcement; no system-voice fallback")
+                }
             }
 
             private fun deleteOneTimeReminderAfterHandling() {
@@ -235,10 +157,6 @@ class ReminderConnectionService : ConnectionService() {
                 KittenVoiceEngine.stop()
                 restoreCallVolume()
                 mainHandler.removeCallbacksAndMessages(null)
-                textToSpeech?.stop()
-                textToSpeech?.shutdown()
-                textToSpeech = null
-                ttsReady = false
             }
 
             override fun onReject() {
