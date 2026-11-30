@@ -26,7 +26,6 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             source = "reminder",
             status = "ringing"
         )
-        var callRequested = false
         try {
             val handle = PhoneAccountHandle(
                 ComponentName(context, ReminderConnectionService::class.java),
@@ -37,22 +36,27 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
                 putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, description)
                 putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
+                // Only one-time reminders are deleted when their call is
+                // answered or declined. Daily/weekly reminders remain active.
+                if (repeat == "None") {
+                    putString(ReminderConnectionService.EXTRA_REMINDER_ID, id)
+                }
             }
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
-            callRequested = true
+
+            // Recurring reminders keep their existing schedule. One-time
+            // reminders are deliberately retained until the user answers
+            // or declines the reminder call.
+            if (repeat == "Daily" || repeat == "Weekly") {
+                ReminderStore.all(context).firstOrNull { it.id == id }?.let {
+                    ReminderStore.schedule(context, it)
+                }
+            }
         } catch (error: Exception) {
             CallHistoryStore.updateStatus(context, historyId, "declined")
             Log.e("ReminderAlarm", "Could not request reminder call", error)
-        }
-
-        if (repeat == "Daily" || repeat == "Weekly") {
-            val item = ReminderStore.all(context).firstOrNull { it.id == id }
-            if (item != null) ReminderStore.schedule(context, item)
-        } else if (callRequested) {
-            // A one-time reminder is removed only after Android accepts
-            // the request to show its reminder-call interface.
-            ReminderStore.delete(context, id)
+            // Keep the reminder if Android could not present the call.
         }
     }
 }
