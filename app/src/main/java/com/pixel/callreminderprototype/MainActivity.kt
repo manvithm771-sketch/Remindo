@@ -825,7 +825,7 @@ class MainActivity : Activity() {
                 pitch = pitch.coerceIn(0.5f, 2.0f),
                 utteranceId = utteranceId.ifBlank { "remindo-${System.currentTimeMillis()}" }.take(100)
             )
-            if (KittenVoiceEngine.isModelReady(this@MainActivity)) {
+            val speakWithNeuralVoice = {
                 val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
                     .getInt("kitten_voice_sid", 0)
                 val accepted = KittenVoiceEngine.speak(
@@ -836,14 +836,31 @@ class MainActivity : Activity() {
                     usage = android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
                     onStart = { dispatchWebSpeechEvent("start", request.utteranceId) },
                     onComplete = { dispatchWebSpeechEvent("done", request.utteranceId) },
-                    onError = { dispatchWebSpeechEvent("error", request.utteranceId) }
+                    onError = { error ->
+                        android.util.Log.e("RemindoKittenTTS", "Neural speech failed: $error")
+                        dispatchWebSpeechEvent("error", request.utteranceId)
+                    }
                 )
-                if (accepted) return true
+                if (!accepted) {
+                    android.util.Log.e("RemindoKittenTTS", "Neural voice engine rejected speech request")
+                    dispatchWebSpeechEvent("error", request.utteranceId)
+                }
             }
-            runOnUiThread {
-                if (webSpeechTtsReady) speakWithWebSpeechEngine(request)
-                else pendingWebSpeech = request
+
+            if (KittenVoiceEngine.isModelReady(this@MainActivity)) {
+                speakWithNeuralVoice()
+            } else {
+                KittenVoiceEngine.download(
+                    this@MainActivity,
+                    onProgress = {},
+                    onComplete = { speakWithNeuralVoice() },
+                    onError = { error ->
+                        android.util.Log.e("RemindoKittenTTS", "Could not prepare neural voice: $error")
+                        dispatchWebSpeechEvent("error", request.utteranceId)
+                    }
+                )
             }
+            // Do not silently switch to Android/WebView's computer voice.
             return true
         }
 
