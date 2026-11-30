@@ -68,7 +68,7 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
                 buildString {
                     if (meal.isNotBlank()) append(meal).append(", ")
                     append("take ").append(tablet)
-                    if (reason.isNotBlank()) append(" because you take it for ").append(reason)
+                    if (reason.isNotBlank()) append(" because you have ").append(reason)
                 }
             }
             "hydration" -> {
