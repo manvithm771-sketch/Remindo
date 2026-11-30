@@ -117,9 +117,9 @@ object KittenVoiceEngine {
 
         val target = modelDirectory(context)
         target.mkdirs()
-        extractModelArchive(archive, target) { extracted ->
-            onProgress((75 + (extracted * 25 / 100)).coerceIn(75, 99))
-        }
+        onProgress(80)
+        extractModelArchive(archive, target) { }
+        onProgress(99)
         archive.delete()
 
         if (!isModelReady(context)) {
@@ -266,25 +266,24 @@ object KittenVoiceEngine {
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBuffer, pcm.size * 2))
-            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(maxOf(minBuffer, 32 * 1024))
+            .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
 
         activeTrack = track
         try {
+            track.setVolume(1.0f)
+            track.play()
+            onStart()
             var offset = 0
             while (offset < pcm.size && requestIds.get() == requestId) {
-                val written = track.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
-                if (written < 0) throw IOException("Audio playback could not start ($written)")
+                val chunkSize = minOf(4096, pcm.size - offset)
+                val written = track.write(pcm, offset, chunkSize, AudioTrack.WRITE_BLOCKING)
+                if (written < 0) throw IOException("Audio playback failed ($written)")
                 if (written == 0) break
                 offset += written
             }
-            if (offset != pcm.size || requestIds.get() != requestId) return
-            track.setVolume(1.0f)
-            onStart()
-            track.play()
             while (requestIds.get() == requestId &&
-                track.playState == AudioTrack.PLAYSTATE_PLAYING &&
                 track.playbackHeadPosition < pcm.size
             ) {
                 SystemClock.sleep(20L)
@@ -308,7 +307,7 @@ object KittenVoiceEngine {
             track?.stop()
         } catch (_: Exception) {
         } finally {
-            try { track?.release() } catch (_: Exception) {}
+            // The synthesis worker releases the track after its write loop exits.
         }
     }
 }
