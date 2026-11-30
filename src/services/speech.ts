@@ -104,7 +104,7 @@ export function buildAnnouncementText(title: string, customSpokenMessage?: strin
   let greeting = "";
   if (hour >= 5 && hour <= 11) greeting = "Good morning.";
   else if (hour >= 12 && hour <= 16) greeting = "Good afternoon.";
-  else if (hour >= 17 && hour <= 20) greeting = "Good evening.";
+  else greeting = "Good evening.";
 
   const spokenBody = customSpokenMessage && customSpokenMessage.trim().length > 0
     ? customSpokenMessage.trim()
