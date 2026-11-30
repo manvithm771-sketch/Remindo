@@ -136,7 +136,7 @@ object KittenVoiceEngine {
         ).use { tar ->
             while (true) {
                 val entry = tar.nextTarEntry ?: break
-                val entryName = entry.name.replace('\\\\', '/')
+                val entryName = entry.name.replace('\\', '/')
                 val prefix = "$MODEL_FOLDER/"
                 if (!entryName.startsWith(prefix)) continue
 
@@ -194,7 +194,7 @@ object KittenVoiceEngine {
                     debug = false
                 )
             )
-            return OfflineTts(config).also { cachedTts = it }
+            return OfflineTts(config = config).also { cachedTts = it }
         }
     }
 
