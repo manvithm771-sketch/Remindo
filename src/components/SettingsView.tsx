@@ -41,7 +41,7 @@ const GENERAL_OPTIONS: Array<{
   },
   {
     title: "Voice",
-    subtitle: "Choose an installed offline English voice",
+    subtitle: "Choose and preview your phone's offline English voice",
     target: { kind: "voice-settings" },
   },
   {
@@ -418,7 +418,7 @@ export function SettingsView({
       <div className="flex min-h-[calc(100vh-80px)] flex-col bg-[#0F0F10]">
         <SettingsSubHeader
           title="Voice"
-          subtitle="Choose an installed offline English voice for spoken reminders."
+          subtitle="Choose the offline English voice used for reminders and spoken prompts."
           onBack={() => onNavigate({ kind: "general-settings" })}
         />
         <main className="mx-auto w-full max-w-md flex-1 px-4 pt-4 pb-28">
@@ -427,7 +427,8 @@ export function SettingsView({
             <p className="mt-2 text-base font-semibold text-white">{voiceLabel}</p>
             <p className="mt-2 text-xs leading-relaxed text-[#8E8E93]">
               Voice choices come from your phone's installed offline text-to-speech voices.
-              Preview a voice before saving it.
+              Remindo uses the same selected voice for reminder calls and native spoken prompts.
+              Voice gender and naturalness depend on the voice data installed on your phone, so preview before saving.
             </p>
           </section>
           <button
