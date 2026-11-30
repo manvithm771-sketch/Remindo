@@ -1,5 +1,8 @@
 package com.pixel.callreminderprototype
 
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -11,6 +14,12 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
 import java.util.Locale
+
+private fun isLikelyMaleVoice(voice: android.speech.tts.Voice): Boolean {
+    val name = voice.name.lowercase(Locale.ROOT)
+    return listOf("male", "masculine", "man", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+        .any { token -> name.contains(token) }
+}
 
 /**
  * Handles only a locally generated reminder-call connection.
@@ -45,6 +54,8 @@ class ReminderConnectionService : ConnectionService() {
             private var connectionEnded = false
             private var answeredAtMs = 0L
             private var reminderDeleted = false
+            private val audioManager = getSystemService(AudioManager::class.java)
+            private var previousCallVolume: Int? = null
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -66,8 +77,15 @@ class ReminderConnectionService : ConnectionService() {
                             return@TextToSpeech
                         }
 
-                        textToSpeech?.setSpeechRate(0.95f)
-                        textToSpeech?.setPitch(1.0f)
+                        textToSpeech?.setSpeechRate(0.92f)
+                        // A slightly lower pitch helps avoid the default high-pitched device voice.
+                        textToSpeech?.setPitch(0.86f)
+                        textToSpeech?.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
 
                         val settings = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
                         val savedVoiceName = settings.getString("english_voice_name", null)
@@ -76,10 +94,13 @@ class ReminderConnectionService : ConnectionService() {
                                 it.locale.language == locale.language &&
                                     !it.isNetworkConnectionRequired
                             }.orEmpty()
+                        val likelyMaleVoices = availableOfflineVoices.filter(::isLikelyMaleVoice)
                         val selectedVoice = if (locale.language == "en" && !savedVoiceName.isNullOrBlank()) {
-                            availableOfflineVoices.firstOrNull { it.name == savedVoiceName }
+                            availableOfflineVoices.firstOrNull {
+                                it.name == savedVoiceName && (likelyMaleVoices.isEmpty() || isLikelyMaleVoice(it))
+                            }
                         } else null
-                        val offlineVoice = selectedVoice ?: availableOfflineVoices.maxWithOrNull(
+                        val offlineVoice = selectedVoice ?: (likelyMaleVoices.ifEmpty { availableOfflineVoices }).maxWithOrNull(
                             compareBy<android.speech.tts.Voice> { it.quality }
                                 .thenBy { it.locale.country == locale.country }
                         )
@@ -130,10 +151,15 @@ class ReminderConnectionService : ConnectionService() {
                     "Hello boss. $spokenBody"
                 }
 
+                raiseCallVolumeForAnnouncement()
+                val speechParams = Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                    putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_VOICE_CALL)
+                }
                 val result = textToSpeech?.speak(
                     spokenText,
                     TextToSpeech.QUEUE_FLUSH,
-                    null,
+                    speechParams,
                     "call-reminder-announcement"
                 )
                 Log.i(TAG, "Started local $language announcement; result=$result")
@@ -146,8 +172,33 @@ class ReminderConnectionService : ConnectionService() {
                 Log.i(TAG, "One-time reminder deleted after call was handled: $oneTimeReminderId")
             }
 
+            private fun raiseCallVolumeForAnnouncement() {
+                try {
+                    if (previousCallVolume == null) {
+                        previousCallVolume = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                    }
+                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
+                    Log.i(TAG, "Temporarily raised in-call volume to maximum for reminder speech")
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not raise in-call volume; using current phone volume", error)
+                }
+            }
+
+            private fun restoreCallVolume() {
+                val previous = previousCallVolume ?: return
+                try {
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not restore previous in-call volume", error)
+                } finally {
+                    previousCallVolume = null
+                }
+            }
+
             private fun releaseSpeech() {
                 connectionEnded = true
+                restoreCallVolume()
                 mainHandler.removeCallbacksAndMessages(null)
                 textToSpeech?.stop()
                 textToSpeech?.shutdown()
