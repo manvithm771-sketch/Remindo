@@ -4,13 +4,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!--
-        PRIVACY / SCOPE:
-        This app only creates reminder-call UI through Android Telecom.
-        It does not place real telephone calls.
-        No uses-permission entries are declared intentionally.
-        Do not add permissions unless a required feature genuinely needs them.
+        Remindo uses exact alarms for user-scheduled reminder calls.
+        Android may require the user to grant "Alarms & reminders" special access.
     -->
 
     <application
