@@ -105,9 +105,17 @@ class ReminderConnectionService : ConnectionService() {
                     spokenText,
                     sid,
                     speed = 0.96f,
-                    usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                    // Match the app's tested voice-preview route. This local
+                    // Telecom alert is not a carrier call with a guaranteed earpiece path.
+                    usage = AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+                    onStart = {
+                        Log.i(TAG, "Male neural announcement audio playback started")
+                    },
+                    onComplete = {
+                        Log.i(TAG, "Male neural announcement audio playback completed")
+                    },
                     onError = { error ->
-                        Log.e(TAG, "Male neural voice synthesis failed; no system-voice fallback: $error")
+                        Log.e(TAG, "Male neural voice synthesis/playback failed; no system-voice fallback: $error")
                     }
                 )
                 if (accepted) {
