@@ -128,7 +128,7 @@ export function speakText(
 ): boolean {
   if (typeof window === "undefined") return false;
 
-  if (!options?.voice && window.RemindoNative?.speakText) {
+  if (window.RemindoNative?.speakText) {
     attachNativeSpeechListener();
     const utteranceId = `remindo-web-${Date.now()}-${++nativeSpeechCounter}`;
     nativeSpeechCallbacks.set(utteranceId, {
