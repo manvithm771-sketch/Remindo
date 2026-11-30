@@ -23,20 +23,18 @@ function generateId(): string {
 }
 
 function getTabletMealOptions(
-  hour24: number,
-  minute: number
-): readonly [string, string] | null {
-  const totalMinutes = hour24 * 60 + minute;
-  if (totalMinutes >= 6 * 60 && totalMinutes < 11 * 60) {
-    return ["Before Breakfast", "After Breakfast"];
-  }
-  if (totalMinutes >= 11 * 60 && totalMinutes <= 15 * 60) {
-    return ["Before Lunch", "After Lunch"];
-  }
-  if (totalMinutes >= 19 * 60 && totalMinutes <= 22 * 60) {
-    return ["Before Dinner", "After Dinner"];
-  }
-  return null;
+  _hour24: number,
+  _minute: number
+): readonly string[] {
+  // Meal choice is independent of the call time: users can choose any meal.
+  return [
+    "Before Breakfast",
+    "After Breakfast",
+    "Before Lunch",
+    "After Lunch",
+    "Before Dinner",
+    "After Dinner",
+  ];
 }
 
 export function AutomationItemEditorView({
@@ -154,8 +152,18 @@ export function AutomationItemEditorView({
       return null;
     }
 
-    if (isTablets && mealOptions && !mealOptions.includes(mealTiming)) {
-      onToast("Please select Before or After food.");
+    if (isTablets && !mealOptions?.includes(mealTiming)) {
+      onToast("Select before or after breakfast, lunch, or dinner.");
+      return null;
+    }
+
+    if (isTablets && !trimmedNote) {
+      onToast("Enter why you take this tablet.");
+      return null;
+    }
+
+    if (!isTablets && !isHydration && !trimmedNote) {
+      onToast("Enter what you want to be reminded about.");
       return null;
     }
 
@@ -318,16 +326,7 @@ export function AutomationItemEditorView({
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
-              if (isTablets) {
-                const nextOptions = getTabletMealOptions(nextH, nextM);
-                if (!nextOptions) {
-                  setMealTiming("");
-                } else if (mealTiming.startsWith("Before ")) {
-                  setMealTiming(nextOptions[0]);
-                } else if (mealTiming.startsWith("After ")) {
-                  setMealTiming(nextOptions[1]);
-                }
-              }
+
             }}
           />
 
