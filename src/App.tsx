@@ -85,6 +85,25 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  // Native Telecom handles one-time reminder completion outside the WebView.
+  // Refresh persisted state when the app returns so completed reminders vanish
+  // from the visible list and the latest call result appears in history.
+  useEffect(() => {
+    const syncNativeReminderState = () => {
+      if (document.visibilityState === "hidden") return;
+      setReminders(ReminderStore.all());
+      setCallHistory(CallHistoryStore.all());
+    };
+    window.addEventListener("focus", syncNativeReminderState);
+    window.addEventListener("pageshow", syncNativeReminderState);
+    document.addEventListener("visibilitychange", syncNativeReminderState);
+    return () => {
+      window.removeEventListener("focus", syncNativeReminderState);
+      window.removeEventListener("pageshow", syncNativeReminderState);
+      document.removeEventListener("visibilitychange", syncNativeReminderState);
+    };
+  }, []);
+
   const handleUpdateReminders = useCallback(
     (updater: (prev: ReminderItem[]) => ReminderItem[]) => {
       setReminders((prev) => {
@@ -341,8 +360,6 @@ export function App() {
           onToast={showToast}
         />
       )}
-
-
 
       {showBottomNav && (
         <BottomNav selectedTab={selectedTab} onSelectTab={handleSelectTab} />
