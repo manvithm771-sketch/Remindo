@@ -577,15 +577,16 @@ export const UserAccountStore = {
             null
           )
         : null;
-    const parsed =
-      rawNative && rawNative.firstName
-        ? rawNative
-        : safeParse<Partial<UserAccount> | null>(
-            typeof localStorage !== "undefined"
-              ? localStorage.getItem(USER_ACCOUNT_KEY)
-              : null,
-            null
-          );
+    // On Android, native installation storage is authoritative. Never let a
+    // stale WebView localStorage record bypass first-launch account setup.
+    const parsed = isNativeAndroid()
+      ? rawNative
+      : safeParse<Partial<UserAccount> | null>(
+          typeof localStorage !== "undefined"
+            ? localStorage.getItem(USER_ACCOUNT_KEY)
+            : null,
+          null
+        );
 
     if (
       !parsed ||
@@ -615,8 +616,26 @@ export const UserAccountStore = {
       createdAt: Date.now(),
     };
     const serialized = JSON.stringify(record);
-    try {
+    if (isNativeAndroid()) {
+      if (!window.RemindoNative?.saveUserAccount) {
+        throw new Error("Secure local account storage is unavailable.");
+      }
+      const saved = nativeJson<Partial<UserAccount> | null>(
+        () => window.RemindoNative!.saveUserAccount!(serialized),
+        null
+      );
+      if (
+        !saved ||
+        saved.firstName !== record.firstName ||
+        saved.phoneNumber !== record.phoneNumber ||
+        saved.email !== record.email
+      ) {
+        throw new Error("Your account could not be saved on this device. Please try again.");
+      }
+    } else {
       localStorage.setItem(USER_ACCOUNT_KEY, serialized);
+    }
+    try {
       if (!localStorage.getItem(PROFILE_NAME_KEY)) {
         localStorage.setItem(PROFILE_NAME_KEY, record.firstName);
       }
@@ -625,14 +644,7 @@ export const UserAccountStore = {
       }
       window.dispatchEvent(new Event("remindo-profile-updated"));
     } catch {
-      // Ignore storage quota restrictions
-    }
-    if (isNativeAndroid() && window.RemindoNative?.saveUserAccount) {
-      try {
-        window.RemindoNative.saveUserAccount(serialized);
-      } catch {
-        // Fallback to localStorage already persisted above
-      }
+      // Profile display cache is optional; the native account record is authoritative.
     }
     return record;
   },
