@@ -132,7 +132,9 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             private fun speakIfReady() {
-                if (connectionEnded || !oneSecondAfterAnswer || !ttsReady) return
+                if (connectionEnded || !oneSecondAfterAnswer ||
+                    (!ttsReady && !KittenVoiceEngine.isModelReady(this@ReminderConnectionService))
+                ) return
 
                 val currentTime = java.time.LocalTime.now()
                 val greeting = when {
@@ -148,6 +150,40 @@ class ReminderConnectionService : ConnectionService() {
                 val spokenText = listOf("Hello boss.", greeting, spokenBody)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
+
+                if (KittenVoiceEngine.isModelReady(this@ReminderConnectionService)) {
+                    raiseCallVolumeForAnnouncement()
+                    val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
+                        .getInt("kitten_voice_sid", 0)
+                    val accepted = KittenVoiceEngine.speak(
+                        this@ReminderConnectionService,
+                        spokenText,
+                        sid,
+                        speed = 0.96f,
+                        usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                        onError = { error ->
+                            Log.e(TAG, "Neural voice failed; falling back to Android TTS: $error")
+                            mainHandler.post {
+                                if (!connectionEnded && ttsReady) {
+                                    val fallbackParams = Bundle().apply {
+                                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_VOICE_CALL)
+                                    }
+                                    textToSpeech?.speak(
+                                        spokenText,
+                                        TextToSpeech.QUEUE_FLUSH,
+                                        fallbackParams,
+                                        "call-reminder-announcement-fallback"
+                                    )
+                                }
+                            }
+                        }
+                    )
+                    if (accepted) {
+                        Log.i(TAG, "Started offline Kitten neural English announcement; speaker=$sid")
+                        return
+                    }
+                }
 
                 raiseCallVolumeForAnnouncement()
                 val speechParams = Bundle().apply {
@@ -196,6 +232,7 @@ class ReminderConnectionService : ConnectionService() {
 
             private fun releaseSpeech() {
                 connectionEnded = true
+                KittenVoiceEngine.stop()
                 restoreCallVolume()
                 mainHandler.removeCallbacksAndMessages(null)
                 textToSpeech?.stop()
