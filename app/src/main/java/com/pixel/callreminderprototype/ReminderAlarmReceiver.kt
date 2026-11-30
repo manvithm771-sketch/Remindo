@@ -18,11 +18,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Reminder"
         val language = "en"
         val repeat = intent.getStringExtra("repeat") ?: "None"
-        val description = intent.getStringExtra("description").orEmpty()
+        val description = intent.getStringExtra("description").orEmpty().trim()
+        val reminderText = description.ifBlank { title }
+        val spokenMessage = "$reminderText. Don't push it to tomorrow; you can do it today."
         val historyId = CallHistoryStore.recordCall(
             context = context,
             title = title,
-            message = description,
+            message = spokenMessage,
             source = "reminder",
             status = "ringing"
         )
@@ -34,7 +36,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             val extras = android.os.Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
-                putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, description)
+                putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spokenMessage)
                 putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
                 // Only one-time reminders are deleted when their call is
                 // answered or declined. Daily/weekly reminders remain active.
