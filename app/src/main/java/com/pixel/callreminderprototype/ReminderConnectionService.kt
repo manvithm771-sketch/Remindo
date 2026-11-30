@@ -10,8 +10,6 @@ import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
-import java.time.LocalDate
-import java.time.format.TextStyle
 import java.util.Locale
 
 /**
@@ -24,6 +22,7 @@ class ReminderConnectionService : ConnectionService() {
         const val EXTRA_SPEECH_LANGUAGE = "extra_speech_language"
         const val EXTRA_SPOKEN_MESSAGE = "extra_spoken_message"
         const val EXTRA_HISTORY_ID = "extra_history_id"
+        const val EXTRA_REMINDER_ID = "extra_reminder_id"
         private const val TAG = "ReminderTelecomTest"
     }
 
@@ -35,6 +34,7 @@ class ReminderConnectionService : ConnectionService() {
         val language = "en"
         val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
         val historyId = request.extras?.getString(EXTRA_HISTORY_ID).orEmpty()
+        val oneTimeReminderId = request.extras?.getString(EXTRA_REMINDER_ID).orEmpty()
         Log.i(TAG, "Local reminder alert created; title=$title; speech language=$language")
 
         return object : Connection() {
@@ -44,6 +44,7 @@ class ReminderConnectionService : ConnectionService() {
             private var oneSecondAfterAnswer = false
             private var connectionEnded = false
             private var answeredAtMs = 0L
+            private var reminderDeleted = false
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -138,6 +139,13 @@ class ReminderConnectionService : ConnectionService() {
                 Log.i(TAG, "Started local $language announcement; result=$result")
             }
 
+            private fun deleteOneTimeReminderAfterHandling() {
+                if (reminderDeleted || oneTimeReminderId.isBlank()) return
+                reminderDeleted = true
+                ReminderStore.delete(this@ReminderConnectionService, oneTimeReminderId)
+                Log.i(TAG, "One-time reminder deleted after call was handled: $oneTimeReminderId")
+            }
+
             private fun releaseSpeech() {
                 connectionEnded = true
                 mainHandler.removeCallbacksAndMessages(null)
@@ -150,6 +158,7 @@ class ReminderConnectionService : ConnectionService() {
             override fun onReject() {
                 if (answeredAtMs == 0L) {
                     CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "declined")
+                    deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.REJECTED))
@@ -167,6 +176,7 @@ class ReminderConnectionService : ConnectionService() {
                         "answered",
                         durationSec
                     )
+                    deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.LOCAL))
@@ -186,6 +196,7 @@ class ReminderConnectionService : ConnectionService() {
                         "answered",
                         durationSec
                     )
+                    deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.CANCELED))
