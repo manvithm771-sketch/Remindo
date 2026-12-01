@@ -34,6 +34,8 @@ object AutomationStore {
     private const val PREFS = "pixel_daily_automations"
     private const val KEY_ITEMS = "items"
     private const val DATA_FILE = "automations"
+    private const val RECENT_MINUTE_GRACE_MS = 2 * 60 * 1000L
+    private const val IMMEDIATE_ALARM_DELAY_MS = 1500L
 
     const val TYPE_REMINDER = "REMINDER"
     const val TYPE_WEATHER = "WEATHER"
@@ -93,7 +95,7 @@ object AutomationStore {
         val index = items.indexOfFirst { it.id == dailyItem.id }
         if (index >= 0) items[index] = dailyItem else items.add(dailyItem)
         persist(context, items)
-        if (dailyItem.enabled) schedule(context, dailyItem) else cancel(context, dailyItem.id)
+        if (dailyItem.enabled) schedule(context, dailyItem, allowRecentCatchUp = true) else cancel(context, dailyItem.id)
     }
 
     fun delete(context: Context, id: String) {
@@ -108,16 +110,20 @@ object AutomationStore {
         val updated = items[index].copy(enabled = enabled, days = emptyList())
         items[index] = updated
         persist(context, items)
-        if (enabled) schedule(context, updated) else cancel(context, id)
+        if (enabled) schedule(context, updated, allowRecentCatchUp = true) else cancel(context, id)
     }
 
     fun scheduleAll(context: Context) {
         all(context).forEach { item ->
-            if (item.enabled) schedule(context, item) else cancel(context, item.id)
+            if (item.enabled) schedule(context, item, allowRecentCatchUp = true) else cancel(context, item.id)
         }
     }
 
-    fun schedule(context: Context, item: AutomationItem) {
+    fun schedule(
+        context: Context,
+        item: AutomationItem,
+        allowRecentCatchUp: Boolean = false
+    ) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = Intent(context, AutomationAlarmReceiver::class.java).apply {
             action = "com.pixel.callreminderprototype.AUTOMATION_${item.id}"
@@ -130,13 +136,22 @@ object AutomationStore {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val now = Calendar.getInstance()
+        val nowMillis = System.currentTimeMillis()
         val next = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, item.hour)
             set(Calendar.MINUTE, item.minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
+            if (timeInMillis <= nowMillis) {
+                val missedBy = nowMillis - timeInMillis
+                if (allowRecentCatchUp && missedBy <= RECENT_MINUTE_GRACE_MS) {
+                    // A reminder saved during its selected minute (or just after
+                    // it) should run promptly instead of silently moving to tomorrow.
+                    timeInMillis = nowMillis + IMMEDIATE_ALARM_DELAY_MS
+                } else {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
         }
         // Schedule one occurrence. The receiver schedules the next day's
         // occurrence before delivering this one, keeping the reminder alive.
