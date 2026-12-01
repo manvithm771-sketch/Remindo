@@ -14,6 +14,17 @@ interface TodoTaskCardProps {
   onMarkMissed?: (id: string) => void;
 }
 
+function getDayStart(timestamp: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+function getDaysUntilTask(timestamp: number): number {
+  const diff = getDayStart(timestamp) - getDayStart(Date.now());
+  return Math.max(0, Math.round(diff / 86400000));
+}
+
 function formatCardDate(timestamp: number): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -82,6 +93,9 @@ export function TodoTaskCard({
   const [swipeOffset, setSwipeOffset] = useState(0);
 
   const assetIndex = (index % 8) + 1;
+  const taskDate = item.dueAt ?? item.createdAt;
+  const daysUntilTask = getDaysUntilTask(taskDate);
+  const isFutureTask = daysUntilTask > 0;
   const scratchLines = buildScratchLines(item.id);
   const offset = isSwiping ? swipeOffset : 0;
   const showRightBack = enableSwipe && isSwiping && offset > 4;
@@ -104,7 +118,7 @@ export function TodoTaskCard({
 
   return (
     <li className="relative overflow-hidden rounded-[20px]">
-      {enableSwipe && (
+      {enableSwipe && !isFutureTask && (
         <div
           aria-hidden="true"
           className={`absolute inset-0 flex items-center justify-between rounded-[20px] px-6 transition-colors ${
@@ -134,7 +148,7 @@ export function TodoTaskCard({
 
       <div
         onPointerDown={
-          enableSwipe
+          enableSwipe && !isFutureTask
             ? (e) => {
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -180,9 +194,9 @@ export function TodoTaskCard({
               }
             : undefined
         }
-        onPointerCancel={enableSwipe ? resetSwipe : undefined}
+        onPointerCancel={enableSwipe && !isFutureTask ? resetSwipe : undefined}
         style={{
-          transform: enableSwipe && isSwiping ? `translateX(${offset}px)` : undefined,
+          transform: enableSwipe && !isFutureTask && isSwiping ? `translateX(${offset}px)` : undefined,
         }}
         className={`relative overflow-hidden rounded-[20px] border-[2px] border-[#471700] select-none ${
           enableSwipe ? "touch-pan-y" : ""
@@ -247,6 +261,11 @@ export function TodoTaskCard({
               </div>
             )}
           </div>
+          {isFutureTask && (
+            <p className="relative z-10 px-4 pb-2 text-right text-[12px] font-semibold text-[#5B4938]">
+              After {daysUntilTask} {daysUntilTask === 1 ? "day" : "days"} you can complete this task.
+            </p>
+          )}
         </div>
       </div>
     </li>
