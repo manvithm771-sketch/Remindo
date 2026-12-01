@@ -82,6 +82,12 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                         putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, report)
                         putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
                     }
+                    ReminderNotification.show(
+                        context,
+                        "Weather update",
+                        "Your weather update is ready. Answer the reminder call to hear it.",
+                        "weather:$historyId"
+                    )
                     context.getSystemService(TelecomManager::class.java)
                         .addNewIncomingCall(handle, extras)
                     Log.i(TAG, "Weather reminder call requested for $city")
