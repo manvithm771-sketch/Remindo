@@ -83,15 +83,27 @@ export async function buildWeatherReport(city: string): Promise<string> {
   const high = Math.trunc(daily.temperature_2m_max?.[0] ?? current.temperature_2m);
   const low = Math.trunc(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
   const rain = Math.trunc(daily.precipitation_probability_max?.[0] ?? 0);
-  const sunrise = (daily.sunrise?.[0] ?? "").slice(-5);
-  const sunset = (daily.sunset?.[0] ?? "").slice(-5);
+  const sunrise = format12Hour(daily.sunrise?.[0] ?? "");
+  const sunset = format12Hour(daily.sunset?.[0] ?? "");
   const temp = Math.trunc(current.temperature_2m);
-  const feels = Math.trunc(current.apparent_temperature);
-  const humidity = Math.trunc(current.relative_humidity_2m);
-  const wind = Math.trunc(current.wind_speed_10m);
-  const condition = conditionText(current.weather_code);
+  const highC = high;
+  const lowC = low;
 
-  return `Here is today's weather report for ${resolvedCity}. The current temperature is ${temp} degrees Celsius, and the condition is ${condition}. It feels like ${feels} degrees. Today's high is ${high} degrees and low is ${low} degrees Celsius. The maximum chance of rain is ${rain} percent. Humidity is ${humidity} percent. Wind speed is ${wind} kilometres per hour. Sunrise is at ${sunrise} and sunset is at ${sunset}.`;
+  const rainAdvice =
+    rain >= 40
+      ? "Rain is likely today. Carry an umbrella if you're going outside."
+      : "No significant rain is expected today. You can go outside freely without an umbrella.";
+
+  let temperatureAdvice = "";
+  if (highC >= 32) {
+    temperatureAdvice =
+      " It's going to be a hot day. Apply sunscreen before heading outside, avoid unnecessary exposure to strong sunlight, and today, drink at least 2 litres of water.";
+  } else if (highC <= 24) {
+    temperatureAdvice =
+      " It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable.";
+  }
+
+  return `Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temp} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${rainAdvice}${temperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
 }
 
 export interface WeatherSnapshot {
