@@ -10,7 +10,6 @@ import type {
 } from "./types/reminder";
 import {
   AutomationStore,
-  CallHistoryStore,
   ReminderStore,
   TodoStore,
   WeatherSettingsStore,
