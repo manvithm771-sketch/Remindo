@@ -43,7 +43,37 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
     });
   };
 
-  const inputClass = "absolute inset-0 h-full w-full box-border rounded-[18px] border-0 bg-transparent py-0 pl-[15.5%] pr-[4%] text-[clamp(13px,2.2vh,18px)] leading-normal font-medium text-[#141A5E] placeholder:text-[#141A5E] placeholder:opacity-100 focus:outline-none";
+  const fieldStyle = { left: "3.3%", width: "93.4%", height: "6.5%" };
+  const coverStyle = { left: "12.5%", right: "2.5%", top: "13%", bottom: "13%", background: "#FFFFFF" };
+  const inputAreaStyle = { left: "12.5%", right: "2.5%", top: 0, bottom: 0 };
+  const inputClass = "absolute inset-0 h-full w-full box-border border-0 bg-transparent px-0 py-0 text-[clamp(13px,2.2vh,18px)] leading-normal font-medium text-[#141A5E] focus:outline-none";
+
+  const renderField = (
+    top: string,
+    label: string,
+    type: string,
+    value: string,
+    onChange: (value: string) => void,
+    autoComplete: string,
+    inputMode?: "tel" | "email",
+  ) => (
+    <div className="absolute" style={{ ...fieldStyle, top }}>
+      {/* The artwork already contains printed field labels. This white inset clears only that text area,
+          preserving the original field shape, icon, shadows, and overall artwork. */}
+      <div aria-hidden="true" className="absolute" style={coverStyle} />
+      <div className="absolute" style={inputAreaStyle}>
+        <input
+          aria-label={label}
+          type={type}
+          inputMode={inputMode}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={inputClass}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#F8F9FB]">
@@ -58,22 +88,10 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           className="absolute inset-0 h-full w-full select-none object-fill"
         />
         <form onSubmit={handleSubmit} noValidate className="absolute inset-0">
-          <div className="absolute" style={{ left: "3.3%", top: "36.5%", width: "93.4%", height: "6.5%" }}>
-            <input aria-label="First Name" type="text" autoComplete="given-name" value={firstName}
-              onChange={(e) => setFirstName(e.target.value)} className={inputClass} />
-          </div>
-          <div className="absolute" style={{ left: "3.3%", top: "45.7%", width: "93.4%", height: "6.5%" }}>
-            <input aria-label="Phone Number" type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)} className={inputClass} />
-          </div>
-          <div className="absolute" style={{ left: "3.3%", top: "55.0%", width: "93.4%", height: "6.5%" }}>
-            <input aria-label="Email" type="email" inputMode="email" autoComplete="email" value={email}
-              onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-          </div>
-          <div className="absolute" style={{ left: "3.3%", top: "64.1%", width: "93.4%", height: "6.5%" }}>
-            <input aria-label="Your City" type="text" autoComplete="address-level2" value={city}
-              onChange={(e) => setCity(e.target.value)} className={inputClass} />
-          </div>
+          {renderField("36.5%", "First Name", "text", firstName, setFirstName, "given-name")}
+          {renderField("45.7%", "Phone Number", "tel", phoneNumber, setPhoneNumber, "tel", "tel")}
+          {renderField("55.0%", "Email", "email", email, setEmail, "email", "email")}
+          {renderField("64.1%", "Your City", "text", city, setCity, "address-level2")}
           <button
             type="submit"
             aria-label="Create account"
