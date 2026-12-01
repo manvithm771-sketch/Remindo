@@ -100,12 +100,12 @@ function WheelColumn<T extends string | number>({
       for (let distance = 1; distance < items.length; distance++) {
         const before = idx - distance;
         const after = idx + distance;
-        if (before >= 0 && !isItemDisabled(before)) {
-          clamped = before;
-          break;
-        }
         if (after < items.length && !isItemDisabled(after)) {
           clamped = after;
+          break;
+        }
+        if (before >= 0 && !isItemDisabled(before)) {
+          clamped = before;
           break;
         }
       }
@@ -226,7 +226,7 @@ function WheelColumn<T extends string | number>({
               disabled={disabled}
               aria-disabled={disabled}
               className={`font-mono-tabular flex h-[44px] w-full snap-center items-center justify-center text-[20px] transition-colors ${
-                disabled ? "cursor-not-allowed text-black/15" : active ? "font-bold text-black" : "font-medium text-black/45"
+                active ? "font-bold text-black" : "font-medium text-black/45"
               }`}
             >
               {formatItem(item)}
@@ -362,7 +362,7 @@ export function TimePickerField({
                   setTimeWheelOpen(false);
                 }}
                 disabled={!isTimeSelectable(from12HourParts(wheelHourIdx, wheelMinIdx, wheelPeriodIdx).hour, from12HourParts(wheelHourIdx, wheelMinIdx, wheelPeriodIdx).minute)}
-                className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90"
               >
                 Set Time
               </button>
