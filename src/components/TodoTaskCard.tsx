@@ -135,25 +135,25 @@ export function TodoTaskCard({
           }`}
         >
           <span
-            className={`text-[15px] font-bold tracking-wide text-white transition-opacity ${
-              showRightBack ? "opacity-100" : "opacity-0"
+            className={`max-w-[72%] text-[13px] font-bold leading-snug text-white transition-opacity ${
+              isFutureTask && futureSwipeDirection === "right" ? "opacity-100" : showRightBack ? "opacity-100" : "opacity-0"
             }`}
           >
-            Completed
+            {isFutureTask ? `${daysUntilTask} ${daysUntilTask === 1 ? "day" : "days"} after you complete this task` : "Completed"}
           </span>
           <span
             className={`text-[15px] font-bold tracking-wide text-white transition-opacity ${
               isFutureTask && futureSwipeDirection === "left" ? "opacity-100" : showLeftBack ? "opacity-100" : "opacity-0"
             }`}
           >
-            Missed
+            {isFutureTask ? `${daysUntilTask} ${daysUntilTask === 1 ? "day" : "days"} after you complete this task` : "Missed"}
           </span>
         </div>
       )}
 
       <div
         onPointerDown={
-          enableSwipe && !isFutureTask
+          enableSwipe
             ? (e) => {
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -167,7 +167,7 @@ export function TodoTaskCard({
             : undefined
         }
         onPointerMove={
-          enableSwipe && !isFutureTask
+          enableSwipe
             ? (e) => {
                 if (!isSwiping || touchStartX === null) return;
                 setSwipeOffset(e.clientX - touchStartX);
@@ -175,17 +175,21 @@ export function TodoTaskCard({
             : undefined
         }
         onPointerUp={
-          enableSwipe && !isFutureTask
+          enableSwipe
             ? (e) => {
                 if (isSwiping && touchStartX !== null) {
                   const delta = e.clientX - touchStartX;
-                  const cardWidth = e.currentTarget.offsetWidth;
-                  const commitThreshold =
-                    cardWidth > 0 ? cardWidth * 0.72 : 220;
-                  if (delta >= commitThreshold) {
-                    onCompleteTodo?.(item.id);
-                  } else if (delta <= -commitThreshold) {
-                    onMarkMissed?.(item.id);
+                  if (isFutureTask) {
+                    if (Math.abs(delta) >= 55) {
+                      setFutureSwipeDirection(delta > 0 ? "right" : "left");
+                    } else if (futureSwipeDirection !== null) {
+                      setFutureSwipeDirection(null);
+                    }
+                  } else {
+                    const cardWidth = e.currentTarget.offsetWidth;
+                    const commitThreshold = cardWidth > 0 ? cardWidth * 0.72 : 220;
+                    if (delta >= commitThreshold) onCompleteTodo?.(item.id);
+                    else if (delta <= -commitThreshold) onMarkMissed?.(item.id);
                   }
                 }
                 try {
@@ -201,7 +205,9 @@ export function TodoTaskCard({
         }
         onPointerCancel={enableSwipe ? resetSwipe : undefined}
         style={{
-          transform: enableSwipe && isFutureTask\n            ? (isSwiping ? `translateX(${offset}px)` : `translateX(${futureRevealOffset}px)`)\n            : enableSwipe && isSwiping ? `translateX(${offset}px)` : undefined,
+          transform: enableSwipe && isFutureTask
+            ? (isSwiping ? `translateX(${offset}px)` : `translateX(${futureRevealOffset}px)`)
+            : enableSwipe && isSwiping ? `translateX(${offset}px)` : undefined,
         }}
         className={`relative overflow-hidden rounded-[20px] border-[2px] border-[#471700] select-none ${
           enableSwipe ? "touch-pan-y" : ""
