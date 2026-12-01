@@ -322,12 +322,22 @@ export function App() {
           onOpenProgress={() => setScreen({ kind: "todo-progress" })}
           onCompleteTodo={(id) => {
             const task = todos.find((item) => item.id === id);
-            if (!task || (task.dueAt ?? task.createdAt) > Date.now()) return;
+            if (!task) return;
+            const taskDate = new Date(task.dueAt ?? task.createdAt);
+            const today = new Date();
+            taskDate.setHours(0, 0, 0, 0);
+            today.setHours(0, 0, 0, 0);
+            if (taskDate.getTime() > today.getTime()) return;
             setTodos(TodoStore.markCompleted(id));
           }}
           onMarkMissed={(id) => {
             const task = todos.find((item) => item.id === id);
-            if (!task || (task.dueAt ?? task.createdAt) > Date.now()) return;
+            if (!task) return;
+            const taskDate = new Date(task.dueAt ?? task.createdAt);
+            const today = new Date();
+            taskDate.setHours(0, 0, 0, 0);
+            today.setHours(0, 0, 0, 0);
+            if (taskDate.getTime() > today.getTime()) return;
             setTodos(TodoStore.markMissed(id));
           }}
         />
