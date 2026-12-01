@@ -78,9 +78,9 @@ class ReminderConnectionService : ConnectionService() {
                 val now = java.time.LocalTime.now()
                 val minuteOfDay = now.hour * 60 + now.minute
                 val greeting = when (minuteOfDay) {
-                    in 300..719 -> "Good morning."
-                    in 720..929 -> "Good afternoon."
-                    in 990..1229 -> "Good evening."
+                    in 300..719 -> "Good morning!"
+                    in 720..929 -> "Good afternoon!"
+                    in 990..1229 -> "Good evening!"
                     else -> ""
                 }
                 val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
