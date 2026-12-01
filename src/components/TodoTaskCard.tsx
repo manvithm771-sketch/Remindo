@@ -91,6 +91,7 @@ export function TodoTaskCard({
   const [isSwiping, setIsSwiping] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
+  const [futureSwipeDirection, setFutureSwipeDirection] = useState<"left" | "right" | null>(null);
 
   const assetIndex = (index % 8) + 1;
   const taskDate = item.dueAt ?? item.createdAt;
@@ -100,6 +101,8 @@ export function TodoTaskCard({
   const offset = isSwiping ? swipeOffset : 0;
   const showRightBack = enableSwipe && isSwiping && offset > 4;
   const showLeftBack = enableSwipe && isSwiping && offset < -4;
+  const showFutureBack = enableSwipe && isFutureTask && futureSwipeDirection !== null;
+  const futureRevealOffset = futureSwipeDirection === "right" ? 148 : futureSwipeDirection === "left" ? -148 : 0;
 
   const resetSwipe = () => {
     setIsSwiping(false);
@@ -118,15 +121,17 @@ export function TodoTaskCard({
 
   return (
     <li className="relative overflow-hidden rounded-[20px]">
-      {enableSwipe && !isFutureTask && (
+      {enableSwipe && (
         <div
           aria-hidden="true"
           className={`absolute inset-0 flex items-center justify-between rounded-[20px] px-6 transition-colors ${
-            showRightBack
-              ? "bg-[#053B29]"
-              : showLeftBack
-                ? "bg-[#5C0B0B]"
-                : "bg-transparent"
+            isFutureTask && showFutureBack
+              ? "bg-[#4A2B16]"
+              : showRightBack
+                ? "bg-[#053B29]"
+                : showLeftBack
+                  ? "bg-[#5C0B0B]"
+                  : "bg-transparent"
           }`}
         >
           <span
@@ -138,7 +143,7 @@ export function TodoTaskCard({
           </span>
           <span
             className={`text-[15px] font-bold tracking-wide text-white transition-opacity ${
-              showLeftBack ? "opacity-100" : "opacity-0"
+              isFutureTask && futureSwipeDirection === "left" ? "opacity-100" : showLeftBack ? "opacity-100" : "opacity-0"
             }`}
           >
             Missed
@@ -194,9 +199,9 @@ export function TodoTaskCard({
               }
             : undefined
         }
-        onPointerCancel={enableSwipe && !isFutureTask ? resetSwipe : undefined}
+        onPointerCancel={enableSwipe ? resetSwipe : undefined}
         style={{
-          transform: enableSwipe && !isFutureTask && isSwiping ? `translateX(${offset}px)` : undefined,
+          transform: enableSwipe && isFutureTask\n            ? (isSwiping ? `translateX(${offset}px)` : `translateX(${futureRevealOffset}px)`)\n            : enableSwipe && isSwiping ? `translateX(${offset}px)` : undefined,
         }}
         className={`relative overflow-hidden rounded-[20px] border-[2px] border-[#471700] select-none ${
           enableSwipe ? "touch-pan-y" : ""
