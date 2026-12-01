@@ -127,17 +127,11 @@ export function AutomationItemEditorView({
     ? "e.g. Aspirin Med"
     : "e.g. Morning Meditation";
 
-  const noteLabel = isTablets
-    ? "Why you take"
-    : isHydration
-      ? "Quantity"
-      : "What Remind you";
+  const noteLabel = isHydration ? "Quantity" : "What Remind you";
 
-  const notePlaceholder = isTablets
-    ? "e.g. Fever / Blood pressure"
-    : isHydration
-      ? "e.g. 250 ml"
-      : "Write what you want to be reminded about";
+  const notePlaceholder = isHydration
+    ? "e.g. 250 ml"
+    : "Write what you want to be reminded about";
 
   const validateFields = (): {
     trimmedTitle: string;
@@ -178,12 +172,7 @@ export function AutomationItemEditorView({
       return null;
     }
 
-    if (isTablets && !trimmedNote) {
-      onToast("Enter why you take this tablet.");
-      return null;
-    }
-
-    if (!isTablets && !isHydration && !trimmedNote) {
+     if (!isTablets && !isHydration && !trimmedNote) {
       onToast("Enter what you want to be reminded about.");
       return null;
     }
@@ -202,7 +191,7 @@ export function AutomationItemEditorView({
         type: "REMINDER",
         category: presetKind,
         title: isHydration ? trimmedNote : trimmedTitle,
-        subtitle: isHydration ? "" : trimmedNote,
+        subtitle: isHydration || isTablets ? "" : trimmedNote,
         mealTiming: validMealTiming,
         city: "",
         hour: selectedHour,
@@ -315,7 +304,7 @@ export function AutomationItemEditorView({
             </div>
           )}
 
-          <div>
+          {!isTablets && <div>
             <label
               htmlFor="full-auto-note"
               className="block text-[14px] font-bold text-black"
@@ -338,7 +327,7 @@ export function AutomationItemEditorView({
                 className="mt-1.5 min-h-[104px] w-full resize-y rounded-xl border-[1.5px] border-black bg-transparent p-3.5 text-[15px] text-black placeholder:text-black/55 focus:border-black focus:outline-none"
               />
             )}
-          </div>
+          </div>}
 
           <TimePickerField
             label="Time"
