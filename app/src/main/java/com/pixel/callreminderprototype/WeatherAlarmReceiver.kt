@@ -143,7 +143,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val todayHigh = high.toInt()
             val todayLow = low.toInt()
 
-            val rainAdvice = if (rain >= 40) {
+            val rainAdvice = if (rain >= 60) {
                 "Rain is likely today. Carry an umbrella if you're going outside."
             } else {
                 "No significant rain is expected today. You can go outside freely without an umbrella."
