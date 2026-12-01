@@ -156,9 +156,6 @@ class ReminderConnectionService : ConnectionService() {
                         previousAnnouncementVolume =
                             audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
                     }
-                    if (previousAudioMode == null) {
-                        previousAudioMode = audioManager.mode
-                    }
                     val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
                     audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
                     Log.i(
