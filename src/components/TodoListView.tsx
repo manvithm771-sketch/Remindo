@@ -16,12 +16,6 @@ interface TodoListViewProps {
   onMarkMissed: (id: string) => void;
 }
 
-function getStartOfTodayMillis(): number {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  return start.getTime();
-}
-
 export function TodoListView({
   todos,
   onOpenAddTodo,
