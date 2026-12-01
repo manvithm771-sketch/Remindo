@@ -1,11 +1,11 @@
-import { History, Plus } from "lucide-react";
+import { CalendarDays, Plus } from "lucide-react";
 import type { ReminderItem } from "../types/reminder";
 import { BrushStrokeRow } from "./BrushStrokeRow";
 
 interface ReminderHomeViewProps {
   reminders: ReminderItem[];
   onAddReminder: () => void;
-  onOpenHistory?: () => void;
+  onOpenCalendar?: () => void;
   onSelectReminder: (item: ReminderItem, index: number) => void;
 }
 
@@ -23,7 +23,7 @@ function formatShortDateTime(timeMillis: number, enabled: boolean): string {
 export function ReminderHomeView({
   reminders,
   onAddReminder,
-  onOpenHistory,
+  onOpenCalendar,
   onSelectReminder,
 }: ReminderHomeViewProps) {
   const ordered = [...reminders].sort((a, b) => a.timeMillis - b.timeMillis);
@@ -39,15 +39,15 @@ export function ReminderHomeView({
           />
         </h1>
         <div className="flex shrink-0 items-center gap-2.5">
-          {onOpenHistory && (
+          {onOpenCalendar && (
             <button
               type="button"
-              onClick={onOpenHistory}
-              aria-label="Call history"
-              title="Call history"
+              onClick={onOpenCalendar}
+              aria-label="Reminders calendar"
+              title="Reminders calendar"
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#471700]/35 bg-[#FEEBCC] text-[#362013] shadow-xs transition-transform duration-150 hover:bg-[#FEEBCC]/85 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#19191D]"
             >
-              <History className="h-5 w-5 stroke-[2.25]" />
+              <CalendarDays className="h-5 w-5 stroke-[2.25]" />
             </button>
           )}
           <button
