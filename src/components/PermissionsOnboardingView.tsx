@@ -23,10 +23,15 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
     window.addEventListener("remindo-permissions-updated", refresh);
+    // Some Android manufacturers return from Telecom settings without
+    // delivering a reliable WebView focus/pageshow event. Re-check while
+    // this gate is visible so the dashboard opens as soon as access is enabled.
+    const pollId = window.setInterval(refresh, 1200);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       window.removeEventListener("remindo-permissions-updated", refresh);
+      window.clearInterval(pollId);
     };
   }, [onRefresh]);
 
