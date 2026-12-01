@@ -261,11 +261,6 @@ export function TodoTaskCard({
               </div>
             )}
           </div>
-          {isFutureTask && (
-            <p className="relative z-10 px-4 pb-2 text-right text-[12px] font-semibold text-[#5B4938]">
-              After {daysUntilTask} {daysUntilTask === 1 ? "day" : "days"} you can complete this task.
-            </p>
-          )}
         </div>
       </div>
     </li>
