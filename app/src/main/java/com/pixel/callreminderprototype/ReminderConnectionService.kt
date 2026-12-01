@@ -2,8 +2,6 @@ package com.pixel.callreminderprototype
 
 import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.AudioDeviceInfo
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Connection
@@ -52,9 +50,6 @@ class ReminderConnectionService : ConnectionService() {
             private val audioManager = getSystemService(AudioManager::class.java)
             // Telecom owns call audio mode; preserve only the volume changed for speech.
             private var previousAnnouncementVolume: Int? = null
-            private var previousCommunicationDevice: AudioDeviceInfo? = null
-            private var previousSpeakerphoneOn: Boolean? = null
-            private var communicationRouteChanged = false
             private var fallbackTts: TextToSpeech? = null
             private var fallbackStarted = false
 
@@ -108,6 +103,7 @@ class ReminderConnectionService : ConnectionService() {
                 val spokenText = (greetingParts + spokenBody)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
+                Log.i(TAG, "Reminder speech payload prepared; titleLength=${title.length}; bodyLength=${spokenBody.length}; spokenLength=${spokenText.length}")
 
                 if (KittenVoiceEngine.isModelReady(this@ReminderConnectionService)) {
                     Log.i(TAG, "Voice model ready; starting announcement")
@@ -128,7 +124,7 @@ class ReminderConnectionService : ConnectionService() {
 
             private fun speakNeuralAnnouncement(spokenText: String) {
                 if (connectionEnded) return
-                forceAnnouncementToSpeaker()
+
                 raiseCallVolumeForAnnouncement()
                 val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
                     .getInt("kitten_voice_sid", 0)
@@ -148,7 +144,7 @@ class ReminderConnectionService : ConnectionService() {
                         // Do not leave the user's accessibility volume changed
                         // while the answered reminder call remains on screen.
                         restoreCallVolume()
-                        restoreCommunicationRoute()
+
                     },
                     onError = { error ->
                         Log.e(TAG, "Neural voice synthesis/playback failed; switching to Android speech: $error")
@@ -166,7 +162,7 @@ class ReminderConnectionService : ConnectionService() {
             private fun speakSystemFallback(spokenText: String) {
                 if (connectionEnded || fallbackStarted || spokenText.isBlank()) return
                 fallbackStarted = true
-                forceAnnouncementToSpeaker()
+
                 raiseCallVolumeForAnnouncement()
                 try {
                     val tts = TextToSpeech(this@ReminderConnectionService) { status ->
@@ -178,7 +174,7 @@ class ReminderConnectionService : ConnectionService() {
                         if (status != TextToSpeech.SUCCESS) {
                             Log.e(TAG, "Android fallback speech engine initialization failed: $status")
                             restoreCallVolume()
-                            restoreCommunicationRoute()
+
                             return@TextToSpeech
                         }
                         val engine = fallbackTts ?: return@TextToSpeech
@@ -212,7 +208,7 @@ class ReminderConnectionService : ConnectionService() {
                                 override fun onDone(utteranceId: String?) {
                                     Log.i(TAG, "Android fallback reminder speech playback completed")
                                     restoreCallVolume()
-                                    restoreCommunicationRoute()
+
                                     fallbackTts?.shutdown()
                                     fallbackTts = null
                                 }
@@ -220,14 +216,14 @@ class ReminderConnectionService : ConnectionService() {
                                 override fun onError(utteranceId: String?) {
                                     Log.e(TAG, "Android fallback reminder speech playback failed")
                                     restoreCallVolume()
-                                    restoreCommunicationRoute()
+
                                     fallbackTts?.shutdown()
                                     fallbackTts = null
                                 }
                                 override fun onError(utteranceId: String?, errorCode: Int) {
                                     Log.e(TAG, "Android fallback reminder speech playback failed: $errorCode")
                                     restoreCallVolume()
-                                    restoreCommunicationRoute()
+
                                     fallbackTts?.shutdown()
                                     fallbackTts = null
                                 }
@@ -241,21 +237,21 @@ class ReminderConnectionService : ConnectionService() {
                             if (result == TextToSpeech.ERROR) {
                                 Log.e(TAG, "Android fallback engine rejected reminder speech")
                                 restoreCallVolume()
-                                restoreCommunicationRoute()
+
                             } else {
                                 Log.i(TAG, "Android fallback reminder announcement queued; audio usage=VOICE_COMMUNICATION; call volume stream=VOICE_CALL")
                             }
                         } catch (error: Exception) {
                             Log.e(TAG, "Android fallback reminder speech setup failed", error)
                             restoreCallVolume()
-                            restoreCommunicationRoute()
+
                         }
                     }
                     fallbackTts = tts
                 } catch (error: Exception) {
                     Log.e(TAG, "Could not create Android fallback speech engine", error)
                     restoreCallVolume()
-                    restoreCommunicationRoute()
+
                 }
             }
 
@@ -264,58 +260,6 @@ class ReminderConnectionService : ConnectionService() {
                 reminderDeleted = true
                 ReminderStore.delete(this@ReminderConnectionService, oneTimeReminderId)
                 Log.i(TAG, "One-time reminder deleted after call was handled: $oneTimeReminderId")
-            }
-
-            /** Route this locally generated reminder announcement to the phone speaker. */
-            private fun forceAnnouncementToSpeaker() {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        previousCommunicationDevice = audioManager.communicationDevice
-                        val speaker = audioManager.availableCommunicationDevices.firstOrNull {
-                            it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                        }
-                        if (speaker != null) {
-                            communicationRouteChanged = audioManager.setCommunicationDevice(speaker)
-                            Log.i(TAG, "Requested built-in speaker communication route; accepted=$communicationRouteChanged")
-                        } else {
-                            Log.w(TAG, "Built-in speaker is not available as a communication device")
-                        }
-                    } else {
-                        previousSpeakerphoneOn = audioManager.isSpeakerphoneOn
-                        @Suppress("DEPRECATION")
-                        audioManager.isSpeakerphoneOn = true
-                        communicationRouteChanged = true
-                        Log.i(TAG, "Enabled legacy speakerphone route for reminder announcement")
-                    }
-                } catch (error: Exception) {
-                    Log.e(TAG, "Could not route reminder announcement to speaker", error)
-                }
-            }
-
-            private fun restoreCommunicationRoute() {
-                if (!communicationRouteChanged) return
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val previous = previousCommunicationDevice
-                        if (previous != null) {
-                            audioManager.setCommunicationDevice(previous)
-                        } else {
-                            audioManager.clearCommunicationDevice()
-                        }
-                        previousCommunicationDevice = null
-                    } else {
-                        previousSpeakerphoneOn?.let {
-                            @Suppress("DEPRECATION")
-                            audioManager.isSpeakerphoneOn = it
-                        }
-                        previousSpeakerphoneOn = null
-                    }
-                    Log.i(TAG, "Restored communication audio route")
-                } catch (error: Exception) {
-                    Log.w(TAG, "Could not restore communication audio route", error)
-                } finally {
-                    communicationRouteChanged = false
-                }
             }
 
             private fun raiseCallVolumeForAnnouncement() {
@@ -356,7 +300,7 @@ class ReminderConnectionService : ConnectionService() {
                 fallbackTts?.shutdown()
                 fallbackTts = null
                 restoreCallVolume()
-                restoreCommunicationRoute()
+
                 mainHandler.removeCallbacksAndMessages(null)
             }
 
