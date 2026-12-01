@@ -626,21 +626,21 @@ class MainActivity : Activity() {
             val exactAlarmsGranted =
                 android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
                     (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)
-            // Check both Telecom status APIs independently. Some Android/OEM
-            // builds deny getPhoneAccount() while still allowing the enabled
-            // account list query. A single shared try/catch would skip the
-            // second check and incorrectly keep the setup gate locked.
-            val enabledByPhoneAccount = try {
-                telecom.getPhoneAccount(accountHandle)?.isEnabled == true
-            } catch (_: Exception) {
+            // The enabled-account list is the authoritative user-enabled
+            // state for a call-provider account. Query it only after the
+            // required runtime permission has been granted; getPhoneAccount()
+            // can require a different phone-number permission on newer Android.
+            val callingAccountEnabled = if (!phoneStateGranted) {
                 false
+            } else {
+                try {
+                    telecom.callCapablePhoneAccounts.contains(accountHandle)
+                } catch (_: SecurityException) {
+                    false
+                } catch (_: Exception) {
+                    false
+                }
             }
-            val enabledByCallCapableList = try {
-                telecom.callCapablePhoneAccounts.contains(accountHandle)
-            } catch (_: Exception) {
-                false
-            }
-            val callingAccountEnabled = enabledByPhoneAccount || enabledByCallCapableList
             return JSONObject()
                 .put("notifications", notificationsGranted)
                 .put("exactAlarms", exactAlarmsGranted)
