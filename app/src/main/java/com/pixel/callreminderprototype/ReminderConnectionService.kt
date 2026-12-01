@@ -29,6 +29,12 @@ class ReminderConnectionService : ConnectionService() {
         private const val TAG = "ReminderTelecomTest"
     }
 
+    private fun hasMaleVoiceHint(name: String): Boolean {
+        val normalized = name.lowercase(Locale.ROOT)
+        return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+            .any { token -> normalized.contains(token) }
+    }
+
     override fun onCreateIncomingConnection(
         connectionManagerPhoneAccount: PhoneAccountHandle,
         request: ConnectionRequest
@@ -118,8 +124,14 @@ class ReminderConnectionService : ConnectionService() {
                             val savedVoiceName = prefs.getString("english_voice_name", null)
                             val englishVoices = engine.voices.orEmpty()
                                 .filter { it.locale.language == "en" }
+                                .sortedWith(
+                                    compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
+                                        .thenByDescending { hasMaleVoiceHint(it.name) }
+                                        .thenByDescending { it.quality }
+                                        .thenByDescending { it.locale.country == "IN" }
+                                        .thenBy { it.name }
+                                )
                             val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName }
-                                ?: englishVoices.firstOrNull { it.locale.country == "IN" }
                                 ?: englishVoices.firstOrNull()
                             if (selectedVoice != null) {
                                 engine.voice = selectedVoice
