@@ -22,8 +22,6 @@ object ReminderStore {
     private const val PREFS = "pixel_call_reminders"
     private const val KEY_ITEMS = "items"
     private const val DATA_FILE = "reminders"
-    private const val RECENT_MINUTE_GRACE_MS = 2 * 60 * 1000L
-    private const val IMMEDIATE_ALARM_DELAY_MS = 1500L
 
     fun all(context: Context): MutableList<ReminderItem> {
         if (!DurableJsonStore.exists(context, DATA_FILE)) {
@@ -72,7 +70,7 @@ object ReminderStore {
         val index = items.indexOfFirst { it.id == item.id }
         if (index >= 0) items[index] = item else items.add(item)
         saveAll(context, items)
-        if (item.enabled) schedule(context, item, allowRecentCatchUp = true) else cancel(context, item.id)
+        if (item.enabled) schedule(context, item) else cancel(context, item.id)
     }
 
     fun delete(context: Context, id: String) {
@@ -87,20 +85,16 @@ object ReminderStore {
         val updated = items[index].copy(enabled = enabled)
         items[index] = updated
         saveAll(context, items)
-        if (enabled) schedule(context, updated, allowRecentCatchUp = true) else cancel(context, id)
+        if (enabled) schedule(context, updated) else cancel(context, id)
     }
 
     fun scheduleAll(context: Context) {
         all(context).filter { it.enabled }.forEach {
-            schedule(context, it, allowRecentCatchUp = true)
+            schedule(context, it)
         }
     }
 
-    fun schedule(
-        context: Context,
-        item: ReminderItem,
-        allowRecentCatchUp: Boolean = false
-    ) {
+    fun schedule(context: Context, item: ReminderItem) {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = "com.pixel.callreminderprototype.REMINDER_${item.id}"
@@ -116,20 +110,11 @@ object ReminderStore {
         )
         val calendar = Calendar.getInstance().apply { timeInMillis = item.timeMillis }
         val now = System.currentTimeMillis()
-        if (calendar.timeInMillis <= now) {
-            val missedBy = now - calendar.timeInMillis
-            if (allowRecentCatchUp && missedBy <= RECENT_MINUTE_GRACE_MS) {
-                // If the user saves at the selected minute or just after it,
-                // deliver promptly rather than dropping a one-time reminder.
-                calendar.timeInMillis = now + IMMEDIATE_ALARM_DELAY_MS
-            } else {
-                while (calendar.timeInMillis <= now) {
-                    when (item.repeat) {
-                        "Daily" -> calendar.add(Calendar.DAY_OF_YEAR, 1)
-                        "Weekly" -> calendar.add(Calendar.WEEK_OF_YEAR, 1)
-                        else -> return
-                    }
-                }
+        while (calendar.timeInMillis <= now) {
+            when (item.repeat) {
+                "Daily" -> calendar.add(Calendar.DAY_OF_YEAR, 1)
+                "Weekly" -> calendar.add(Calendar.WEEK_OF_YEAR, 1)
+                else -> return
             }
         }
         try {
