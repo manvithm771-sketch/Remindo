@@ -5,7 +5,7 @@ interface OnboardingAccountViewProps {
   onComplete: (account: Omit<UserAccount, "createdAt">) => void;
 }
 
-const ALLOWED_EMAIL_REGEX = /^[^\s@]+@(gmail\.com|email\.com)$/i;
+const ALLOWED_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 const PHONE_ALLOWED_CHARS_REGEX = /^[+\d\s()-]{7,20}$/;
 
 function validatePhone(value: string): boolean {
@@ -66,7 +66,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             className={inputClass}
-            style={{ left: "3.3%", top: "33.7%", width: "93.4%" }}
+            style={{ left: "3.3%", top: "36.5%", width: "93.4%" }}
           />
           <input
             aria-label="Phone Number"
@@ -77,7 +77,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
             className={inputClass}
-            style={{ left: "3.3%", top: "42.2%", width: "93.4%" }}
+            style={{ left: "3.3%", top: "45.6%", width: "93.4%" }}
           />
           <input
             aria-label="Email"
@@ -88,7 +88,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={inputClass}
-            style={{ left: "3.3%", top: "50.7%", width: "93.4%" }}
+            style={{ left: "3.3%", top: "54.9%", width: "93.4%" }}
           />
           <input
             aria-label="Your City"
@@ -98,18 +98,18 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             value={city}
             onChange={(e) => setCity(e.target.value)}
             className={inputClass}
-            style={{ left: "3.3%", top: "59.2%", width: "93.4%" }}
+            style={{ left: "3.3%", top: "64.1%", width: "93.4%" }}
           />
           <button
             type="submit"
             aria-label="Create account"
             className="absolute border-0 bg-transparent"
-            style={{ left: "8.5%", top: "68%", width: "83%", height: "6%" }}
+            style={{ left: "8.5%", top: "73.6%", width: "83%", height: "6.5%" }}
           />
           {error && (
             <p
               role="alert"
-              className="absolute left-[6%] right-[6%] top-[75.5%] text-center text-[clamp(11px,1.7vh,14px)] font-semibold text-[#C62828]"
+              className="absolute left-[6%] right-[6%] top-[81.2%] text-center text-[clamp(11px,1.7vh,14px)] font-semibold text-[#C62828]"
             >
               {error}
             </p>
