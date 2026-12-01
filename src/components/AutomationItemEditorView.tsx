@@ -56,6 +56,7 @@ export function AutomationItemEditorView({
   );
   const [selectedHour, setSelectedHour] = useState(item?.hour ?? 7);
   const [selectedMinute, setSelectedMinute] = useState(item?.minute ?? 0);
+  const [hasSelectedTime, setHasSelectedTime] = useState(Boolean(item));
   const [mealTiming, setMealTiming] = useState<string>(() => {
     if (!isTablets) return "";
     const initialOptions = getTabletMealOptions(
@@ -141,6 +142,11 @@ export function AutomationItemEditorView({
   } | null => {
     const trimmedTitle = titleInput.trim();
     const trimmedNote = noteInput.trim();
+
+    if (!hasSelectedTime) {
+      onToast("Please select a time.");
+      return null;
+    }
 
     const now = new Date();
     const currentMinute = new Date(now);
@@ -333,11 +339,12 @@ export function AutomationItemEditorView({
             label="Time"
             hour24={selectedHour}
             minute={selectedMinute}
+            isEmpty={!hasSelectedTime}
             allowPastTime
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
-
+              setHasSelectedTime(true);
             }}
           />
 
