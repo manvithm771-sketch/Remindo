@@ -247,7 +247,16 @@ export function App() {
   if (!userAccount) {
     return (
       <OnboardingAccountView
-        onComplete={(account) => setUserAccount(UserAccountStore.save(account))}
+        onComplete={(account) => {
+          const savedAccount = UserAccountStore.save(account);
+          const nextWeatherSettings = {
+            ...WeatherSettingsStore.get(),
+            city: savedAccount.city,
+          };
+          WeatherSettingsStore.save(nextWeatherSettings);
+          setWeatherSettings(nextWeatherSettings);
+          setUserAccount(savedAccount);
+        }}
       />
     );
   }
