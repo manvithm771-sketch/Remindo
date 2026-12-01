@@ -126,6 +126,7 @@ export const ReminderStore = {
       id: String(item.id ?? ""),
       title: String(item.title ?? ""),
       timeMillis: Number(item.timeMillis ?? Date.now()),
+      startAt: Number(item.startAt ?? item.timeMillis ?? Date.now()),
       language: String(item.language ?? "en"),
       repeat: (item.repeat === "Daily" || item.repeat === "Weekly" ? item.repeat : "None") as RepeatMode,
       enabled: item.enabled !== false,
@@ -204,6 +205,7 @@ export const AutomationStore = {
     if (!Array.isArray(items)) return [];
     return items.map((item) => ({
       id: String(item.id ?? ""),
+      startAt: Number(item.startAt ?? Date.now()),
       type: item.type === "WEATHER" ? "WEATHER" : "REMINDER",
       category:
         item.category === "tablets"
