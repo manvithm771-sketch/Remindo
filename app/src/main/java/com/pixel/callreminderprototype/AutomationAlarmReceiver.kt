@@ -110,6 +110,12 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
                 putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spoken)
                 putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
             }
+            ReminderNotification.show(
+                context,
+                item.title,
+                spoken,
+                "automation:${item.id}"
+            )
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
             Log.i(TAG, "Daily reminder call requested: ${item.title}")
