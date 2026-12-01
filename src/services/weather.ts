@@ -232,7 +232,6 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
   const feelsLikeC = Math.round(current.apparent_temperature);
   const humidityPercent = Math.round(current.relative_humidity_2m);
   const windKmh = Math.round(current.wind_speed_10m);
-  const spokenCondition = conditionText(current.weather_code);
   const condition = titleCaseCondition(current.weather_code);
 
   // Build upcoming hourly slots + sunrise/sunset markers
@@ -307,7 +306,7 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
   );
 
   const spokenRainAdvice =
-    rainChancePercent >= 40
+    rainChancePercent >= 60
       ? "Rain is likely today. Carry an umbrella if you're going outside."
       : "No significant rain is expected today. You can go outside freely without an umbrella.";
   let spokenTemperatureAdvice = "";
