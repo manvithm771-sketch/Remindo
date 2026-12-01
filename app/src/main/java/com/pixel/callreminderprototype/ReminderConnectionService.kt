@@ -44,9 +44,9 @@ class ReminderConnectionService : ConnectionService() {
             private var answeredAtMs = 0L
             private var reminderDeleted = false
             private val audioManager = getSystemService(AudioManager::class.java)
-            // Kitten TTS is played with USAGE_ASSISTANCE_ACCESSIBILITY, so its
-            // audible level follows STREAM_ACCESSIBILITY, not STREAM_VOICE_CALL.
+            // Route the announcement through Android's active call audio path.
             private var previousAnnouncementVolume: Int? = null
+            private var previousAudioMode: Int? = null
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -107,9 +107,9 @@ class ReminderConnectionService : ConnectionService() {
                     spokenText,
                     sid,
                     speed = 0.96f,
-                    // Match the app's tested voice-preview route. This local
-                    // Telecom alert is not a carrier call with a guaranteed earpiece path.
-                    usage = AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+                    // Use the voice-communication route so Android sends speech
+                    // through the answered call's earpiece/speaker path.
+                    usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
                     onStart = {
                         Log.i(TAG, "Male neural announcement audio playback started")
                     },
@@ -141,14 +141,17 @@ class ReminderConnectionService : ConnectionService() {
                 try {
                     if (previousAnnouncementVolume == null) {
                         previousAnnouncementVolume =
-                            audioManager.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY)
+                            audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
                     }
-                    val maximum =
-                        audioManager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY)
-                    audioManager.setStreamVolume(AudioManager.STREAM_ACCESSIBILITY, maximum, 0)
+                    if (previousAudioMode == null) {
+                        previousAudioMode = audioManager.mode
+                    }
+                    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
                     Log.i(
                         TAG,
-                        "Temporarily raised accessibility speech volume to $maximum for reminder announcement"
+                        "Enabled in-call audio mode and raised call volume to $maximum for reminder announcement"
                     )
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not raise in-call volume; using current phone volume", error)
@@ -158,12 +161,23 @@ class ReminderConnectionService : ConnectionService() {
             private fun restoreCallVolume() {
                 val previous = previousAnnouncementVolume ?: return
                 try {
-                    audioManager.setStreamVolume(AudioManager.STREAM_ACCESSIBILITY, previous, 0)
-                    Log.i(TAG, "Restored previous accessibility speech volume")
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+                    Log.i(TAG, "Restored previous call volume")
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not restore previous accessibility speech volume", error)
                 } finally {
                     previousAnnouncementVolume = null
+                }
+                val oldMode = previousAudioMode
+                if (oldMode != null) {
+                    try {
+                        audioManager.mode = oldMode
+                        Log.i(TAG, "Restored previous audio mode")
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not restore previous audio mode", error)
+                    } finally {
+                        previousAudioMode = null
+                    }
                 }
             }
 
