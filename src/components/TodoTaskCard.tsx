@@ -170,7 +170,7 @@ export function TodoTaskCard({
             : undefined
         }
         onPointerUp={
-          enableSwipe
+          enableSwipe && !isFutureTask
             ? (e) => {
                 if (isSwiping && touchStartX !== null) {
                   const delta = e.clientX - touchStartX;
