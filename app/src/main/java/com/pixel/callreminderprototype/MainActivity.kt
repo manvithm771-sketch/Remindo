@@ -161,6 +161,21 @@ class MainActivity : Activity() {
         setContentView(rootLayout)
         initializeWebSpeechEngine()
 
+        // Prepare the offline male neural voice before the next scheduled call.
+        // This avoids starting a large model download only after the user answers.
+        if (!KittenVoiceEngine.isModelReady(applicationContext)) {
+            KittenVoiceEngine.download(
+                applicationContext,
+                onProgress = {},
+                onComplete = {
+                    android.util.Log.i("RemindoKittenTTS", "Male neural voice model prepared before reminder call")
+                },
+                onError = { error ->
+                    android.util.Log.e("RemindoKittenTTS", "Startup voice preparation failed: $error")
+                }
+            )
+        }
+
         val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
         accountSetupPending = !setupPrefs.getBoolean("calling_account_setup_opened", false)
         updateInternetAccess(isValidatedInternetAvailable())
