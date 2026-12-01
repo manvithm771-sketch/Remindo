@@ -48,7 +48,6 @@ class MainActivity : Activity() {
     private lateinit var offlineView: View
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var appPageRequested = false
-    private var accountSetupPending = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequest = 7401
     private data class PendingWebSpeech(
@@ -160,7 +159,6 @@ class MainActivity : Activity() {
         )
         setContentView(rootLayout)
         ReminderNotification.createChannel(this)
-        requestReminderNotificationPermission()
         initializeWebSpeechEngine()
 
         // Prepare the offline male neural voice before the next scheduled call.
@@ -178,8 +176,6 @@ class MainActivity : Activity() {
             )
         }
 
-        val setupPrefs = getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
-        accountSetupPending = !setupPrefs.getBoolean("calling_account_setup_opened", false)
         updateInternetAccess(isValidatedInternetAvailable())
         registerInternetCallback()
     }
@@ -225,12 +221,6 @@ class MainActivity : Activity() {
         if (available && !appPageRequested) {
             appPageRequested = true
             webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
-            if (accountSetupPending) {
-                accountSetupPending = false
-                getSharedPreferences("call_reminder_first_launch", MODE_PRIVATE)
-                    .edit().putBoolean("calling_account_setup_opened", true).apply()
-                webView.postDelayed({ registerAccount(openSettings = true) }, 900L)
-            }
         }
     }
 
@@ -271,14 +261,6 @@ class MainActivity : Activity() {
         return container
     }
 
-    private fun requestReminderNotificationPermission() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 913)
-        }
-    }
-
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
@@ -317,41 +299,27 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) {
             ReminderStore.scheduleAll(this)
             AutomationStore.scheduleAll(this)
-            promptForExactAlarmAccessIfNeeded()
+            webView.post {
+                webView.evaluateJavascript("window.dispatchEvent(new Event('remindo-permissions-updated'))", null)
+            }
         }
     }
 
-    private fun promptForExactAlarmAccessIfNeeded() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
-        val alarmManager = getSystemService(android.app.AlarmManager::class.java) ?: return
-        if (alarmManager.canScheduleExactAlarms()) return
-        val hasScheduledItems = ReminderStore.all(this).any { it.enabled } ||
-            AutomationStore.all(this).any { it.enabled }
-        if (!hasScheduledItems) return
+    private fun notifyPermissionStatusChanged() {
+        if (!::webView.isInitialized) return
+        webView.post {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('remindo-permissions-updated'))", null)
+        }
+    }
 
-        val prefs = getSharedPreferences("remindo_alarm_access", MODE_PRIVATE)
-        if (prefs.getBoolean("prompted", false)) return
-        prefs.edit().putBoolean("prompted", true).apply()
-
-        AlertDialog.Builder(this)
-            .setTitle("Allow reliable reminder calls")
-            .setMessage(
-                "Android is currently limiting exact alarms. Allow Remindo under Alarms & reminders so scheduled reminder and automation calls can arrive close to their set times."
-            )
-            .setPositiveButton("Open settings") { _, _ ->
-                try {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                            Uri.parse("package:$packageName")
-                        )
-                    )
-                } catch (error: Exception) {
-                    android.util.Log.e("RemindoAlarms", "Could not open exact-alarm settings", error)
-                }
-            }
-            .setNegativeButton("Not now", null)
-            .show()
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 913) notifyPermissionStatusChanged()
     }
 
     override fun onDestroy() {
@@ -633,6 +601,95 @@ class MainActivity : Activity() {
     }
 
     inner class RemindoBridge {
+        @JavascriptInterface
+        fun getRequiredPermissionStatus(): String {
+            val notificationsGranted =
+                android.os.Build.VERSION.SDK_INT < 33 ||
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            val exactAlarmsGranted =
+                android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+                    (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)
+            val callingAccountEnabled = try {
+                telecom.callCapablePhoneAccounts.contains(accountHandle)
+            } catch (_: Exception) {
+                false
+            }
+            return JSONObject()
+                .put("notifications", notificationsGranted)
+                .put("exactAlarms", exactAlarmsGranted)
+                .put("callingAccount", callingAccountEnabled)
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun requestNotificationPermission(): Boolean {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT < 33 ||
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    notifyPermissionStatusChanged()
+                    return@runOnUiThread
+                }
+                val prefs = getSharedPreferences("remindo_permission_setup", MODE_PRIVATE)
+                if (!prefs.getBoolean("notification_prompt_attempted", false)) {
+                    prefs.edit().putBoolean("notification_prompt_attempted", true).apply()
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 913)
+                } else {
+                    try {
+                        startActivity(
+                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        )
+                    } catch (_: Exception) {
+                        openApplicationSettings()
+                    }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun openExactAlarmPermissionSettings(): Boolean {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                    notifyPermissionStatusChanged()
+                    return@runOnUiThread
+                }
+                try {
+                    startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (_: Exception) {
+                    openApplicationSettings()
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun openCallingAccountSetup(): Boolean {
+            runOnUiThread { registerAccount(openSettings = true) }
+            return true
+        }
+
+        private fun openApplicationSettings() {
+            try {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (error: Exception) {
+                android.util.Log.e("RemindoPermissions", "Could not open app settings", error)
+            }
+        }
+
         @JavascriptInterface
         fun getInstallIdentity(): String {
             val identity = InstallIdentity.get(this@MainActivity)
