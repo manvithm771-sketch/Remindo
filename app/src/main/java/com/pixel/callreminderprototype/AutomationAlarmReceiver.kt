@@ -66,15 +66,13 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
             "tablets" -> {
                 val meal = item.mealTiming.trim()
                 val tablet = title.ifBlank { "your tablet" }
-                val reason = detail
                 buildString {
                     append("It's time to take your tablet. ")
                     if (meal.isNotBlank()) {
-                        append(meal.lowercase())
-                            .append(", ")
+                        append(meal)
+                            .append(" ")
                     }
                     append("take ").append(tablet)
-                    if (reason.isNotBlank()) append(" because you have ").append(reason)
                     append(". Have a good day, and take care!")
                 }
             }
