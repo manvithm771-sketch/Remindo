@@ -12,7 +12,10 @@ import android.telecom.ConnectionService
 import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import java.util.Locale
 
 /**
  * Handles only a locally generated reminder-call connection.
@@ -52,6 +55,8 @@ class ReminderConnectionService : ConnectionService() {
             private var previousCommunicationDevice: AudioDeviceInfo? = null
             private var previousSpeakerphoneOn: Boolean? = null
             private var communicationRouteChanged = false
+            private var fallbackTts: TextToSpeech? = null
+            private var fallbackStarted = false
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -114,7 +119,8 @@ class ReminderConnectionService : ConnectionService() {
                         onProgress = {},
                         onComplete = { speakNeuralAnnouncement(spokenText) },
                         onError = { error ->
-                            Log.e(TAG, "Unable to prepare male neural voice; no system-voice fallback: $error")
+                            Log.e(TAG, "Unable to prepare neural voice; switching to Android speech: $error")
+                            speakSystemFallback(spokenText)
                         }
                     )
                 }
@@ -145,16 +151,111 @@ class ReminderConnectionService : ConnectionService() {
                         restoreCommunicationRoute()
                     },
                     onError = { error ->
-                        Log.e(TAG, "Male neural voice synthesis/playback failed; no system-voice fallback: $error")
-                        restoreCallVolume()
-                        restoreCommunicationRoute()
+                        Log.e(TAG, "Neural voice synthesis/playback failed; switching to Android speech: $error")
+                        speakSystemFallback(spokenText)
                     }
                 )
                 if (accepted) {
-                    Log.i(TAG, "Started offline Kitten male neural English announcement; speaker=$sid")
+                    Log.i(TAG, "Queued offline Kitten neural English announcement; speaker=$sid")
                 } else {
-                    Log.e(TAG, "Male neural voice engine rejected announcement; no system-voice fallback")
+                    Log.e(TAG, "Neural voice engine rejected announcement; switching to Android speech")
+                    speakSystemFallback(spokenText)
+                }
+            }
+
+            private fun speakSystemFallback(spokenText: String) {
+                if (connectionEnded || fallbackStarted || spokenText.isBlank()) return
+                fallbackStarted = true
+                forceAnnouncementToSpeaker()
+                raiseCallVolumeForAnnouncement()
+                try {
+                    val tts = TextToSpeech(this@ReminderConnectionService) { status ->
+                        if (connectionEnded) {
+                            fallbackTts?.shutdown()
+                            fallbackTts = null
+                            return@TextToSpeech
+                        }
+                        if (status != TextToSpeech.SUCCESS) {
+                            Log.e(TAG, "Android fallback speech engine initialization failed: $status")
+                            restoreCallVolume()
+                            restoreCommunicationRoute()
+                            return@TextToSpeech
+                        }
+                        val engine = fallbackTts ?: return@TextToSpeech
+                        try {
+                            engine.setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
+                            engine.setSpeechRate(0.96f)
+                            engine.setPitch(0.92f)
+                            val voices = engine.voices.orEmpty().filter { it.locale.language == "en" }
+                            val maleVoice = voices.firstOrNull { voice ->
+                                val name = voice.name.lowercase(Locale.ROOT)
+                                listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
+                                    .any { name.contains(it) }
+                            }
+                            val selectedVoice = maleVoice
+                                ?: voices.firstOrNull { it.locale.country == "IN" }
+                                ?: voices.firstOrNull()
+                            if (selectedVoice != null) engine.voice = selectedVoice
+                            val languageResult = engine.setLanguage(Locale("en", "IN"))
+                            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+                                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                            ) engine.setLanguage(Locale.ENGLISH)
+                            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                override fun onStart(utteranceId: String?) {
+                                    Log.i(TAG, "Android fallback reminder speech playback started")
+                                }
+                                override fun onDone(utteranceId: String?) {
+                                    Log.i(TAG, "Android fallback reminder speech playback completed")
+                                    restoreCallVolume()
+                                    restoreCommunicationRoute()
+                                    fallbackTts?.shutdown()
+                                    fallbackTts = null
+                                }
+                                @Deprecated("Deprecated in Java")
+                                override fun onError(utteranceId: String?) {
+                                    Log.e(TAG, "Android fallback reminder speech playback failed")
+                                    restoreCallVolume()
+                                    restoreCommunicationRoute()
+                                    fallbackTts?.shutdown()
+                                    fallbackTts = null
+                                }
+                                override fun onError(utteranceId: String?, errorCode: Int) {
+                                    Log.e(TAG, "Android fallback reminder speech playback failed: $errorCode")
+                                    restoreCallVolume()
+                                    restoreCommunicationRoute()
+                                    fallbackTts?.shutdown()
+                                    fallbackTts = null
+                                }
+                            })
+                            val result = engine.speak(
+                                spokenText,
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "remindo-reminder-" + System.currentTimeMillis()
+                            )
+                            if (result == TextToSpeech.ERROR) {
+                                Log.e(TAG, "Android fallback engine rejected reminder speech")
+                                restoreCallVolume()
+                                restoreCommunicationRoute()
+                            } else {
+                                Log.i(TAG, "Android fallback reminder announcement queued")
+                            }
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Android fallback reminder speech setup failed", error)
+                            restoreCallVolume()
+                            restoreCommunicationRoute()
+                        }
+                    }
+                    fallbackTts = tts
+                } catch (error: Exception) {
+                    Log.e(TAG, "Could not create Android fallback speech engine", error)
                     restoreCallVolume()
+                    restoreCommunicationRoute()
                 }
             }
 
@@ -251,6 +352,9 @@ class ReminderConnectionService : ConnectionService() {
             private fun releaseSpeech() {
                 connectionEnded = true
                 KittenVoiceEngine.stop()
+                fallbackTts?.stop()
+                fallbackTts?.shutdown()
+                fallbackTts = null
                 restoreCallVolume()
                 restoreCommunicationRoute()
                 mainHandler.removeCallbacksAndMessages(null)
