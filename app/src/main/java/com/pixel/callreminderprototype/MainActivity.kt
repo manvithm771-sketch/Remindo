@@ -623,15 +623,21 @@ class MainActivity : Activity() {
             val exactAlarmsGranted =
                 android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
                     (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)
-            // Android exposes the enabled state on the registered PhoneAccount.
-            // callCapablePhoneAccounts alone can be incomplete on some OEM builds.
-            val callingAccountEnabled = try {
-                val registeredAccount = telecom.getPhoneAccount(accountHandle)
-                registeredAccount?.isEnabled == true ||
-                    telecom.callCapablePhoneAccounts.contains(accountHandle)
+            // Check both Telecom status APIs independently. Some Android/OEM
+            // builds deny getPhoneAccount() while still allowing the enabled
+            // account list query. A single shared try/catch would skip the
+            // second check and incorrectly keep the setup gate locked.
+            val enabledByPhoneAccount = try {
+                telecom.getPhoneAccount(accountHandle)?.isEnabled == true
             } catch (_: Exception) {
                 false
             }
+            val enabledByCallCapableList = try {
+                telecom.callCapablePhoneAccounts.contains(accountHandle)
+            } catch (_: Exception) {
+                false
+            }
+            val callingAccountEnabled = enabledByPhoneAccount || enabledByCallCapableList
             return JSONObject()
                 .put("notifications", notificationsGranted)
                 .put("exactAlarms", exactAlarmsGranted)
