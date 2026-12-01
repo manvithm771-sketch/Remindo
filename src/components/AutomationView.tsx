@@ -377,7 +377,7 @@ export function AutomationView({
               <div className="my-3 flex h-[88px] w-full items-center justify-center">
                 <img
                   src="./automation-assets/auto-reminder-gear.png"
-                  alt="Auto Reminders"
+                  alt="Bill Reminder"
                   className="h-[84px] w-auto object-contain"
                 />
               </div>
