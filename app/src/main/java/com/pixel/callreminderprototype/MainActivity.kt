@@ -332,7 +332,7 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 913) notifyPermissionStatusChanged()
+        if (requestCode == 913 || requestCode == 914) notifyPermissionStatusChanged()
     }
 
     override fun onDestroy() {
