@@ -135,10 +135,12 @@ class ReminderConnectionService : ConnectionService() {
                         // Do not leave the user's accessibility volume changed
                         // while the answered reminder call remains on screen.
                         restoreCallVolume()
+                        restoreCommunicationRoute()
                     },
                     onError = { error ->
                         Log.e(TAG, "Male neural voice synthesis/playback failed; no system-voice fallback: $error")
                         restoreCallVolume()
+                        restoreCommunicationRoute()
                     }
                 )
                 if (accepted) {
