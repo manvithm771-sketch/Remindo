@@ -44,6 +44,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     putString(ReminderConnectionService.EXTRA_REMINDER_ID, id)
                 }
             }
+            ReminderNotification.show(
+                context,
+                title,
+                reminderText,
+                "reminder:$id"
+            )
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
 
