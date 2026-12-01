@@ -205,7 +205,7 @@ export const AutomationStore = {
     if (!Array.isArray(items)) return [];
     return items.map((item) => ({
       id: String(item.id ?? ""),
-      startAt: Number(item.startAt ?? Date.now()),
+      startAt: Number(item.startAt ?? 0),
       type: item.type === "WEATHER" ? "WEATHER" : "REMINDER",
       category:
         item.category === "tablets"
