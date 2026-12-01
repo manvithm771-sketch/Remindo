@@ -161,21 +161,6 @@ class MainActivity : Activity() {
         ReminderNotification.createChannel(this)
         initializeWebSpeechEngine()
 
-        // Prepare the offline male neural voice before the next scheduled call.
-        // This avoids starting a large model download only after the user answers.
-        if (!KittenVoiceEngine.isModelReady(applicationContext)) {
-            KittenVoiceEngine.download(
-                applicationContext,
-                onProgress = {},
-                onComplete = {
-                    android.util.Log.i("RemindoKittenTTS", "Male neural voice model prepared before reminder call")
-                },
-                onError = { error ->
-                    android.util.Log.e("RemindoKittenTTS", "Startup voice preparation failed: $error")
-                }
-            )
-        }
-
         updateInternetAccess(isValidatedInternetAvailable())
         registerInternetCallback()
     }
@@ -462,36 +447,42 @@ class MainActivity : Activity() {
 
     private fun stopWebSpeechEngine() {
         pendingWebSpeech = null
-        KittenVoiceEngine.stop()
         runOnUiThread { webSpeechTts?.stop() }
     }
 
     private fun showVoicePicker() {
-        if (!KittenVoiceEngine.isModelReady(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Natural English voice")
-                .setMessage(
-                    "Download Remindo's English neural voice once. The model will be saved on this phone and speech will work offline afterwards."
-                )
-                .setPositiveButton("Download voice") { _, _ -> downloadKittenVoice() }
-                .setNegativeButton("Not now", null)
-                .show()
+        val engine = webSpeechTts
+        if (engine == null || !webSpeechTtsReady) {
+            Toast.makeText(this, "Android Text-to-Speech is still initializing. Try again shortly.", Toast.LENGTH_LONG).show()
+            initializeWebSpeechEngine()
             return
         }
 
-        val speakerIds = intArrayOf(0, 2, 4, 6)
-        val labels = arrayOf(
-            "Male voice 1",
-            "Male voice 2",
-            "Male voice 3",
-            "Male voice 4"
-        )
+        val voices = engine.voices
+            ?.filter { it.locale.language == "en" }
+            ?.sortedWith(
+                compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
+                    .thenByDescending { it.quality }
+                    .thenByDescending { it.locale.country == "IN" }
+                    .thenBy { it.name }
+            )
+            .orEmpty()
+        if (voices.isEmpty()) {
+            Toast.makeText(this, "No English voices are installed in Android Text-to-Speech. Install one in Android settings.", Toast.LENGTH_LONG).show()
+            return
+        }
+
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val savedSid = prefs.getInt("kitten_voice_sid", 0)
-        var selectedIndex = speakerIds.indexOf(savedSid).let { if (it >= 0) it else 0 }
+        val savedName = prefs.getString("english_voice_name", null)
+        var selectedIndex = voices.indexOfFirst { it.name == savedName }.let { if (it >= 0) it else 0 }
+        val labels = voices.map { voice ->
+            val locale = voice.locale.getDisplayName(Locale.getDefault())
+            val network = if (voice.isNetworkConnectionRequired) " · Online" else " · Offline"
+            "${voice.name} ($locale)$network"
+        }.toTypedArray()
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Choose a natural English voice")
+            .setTitle("Choose Android English voice")
             .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
             .setNeutralButton("Preview", null)
             .setPositiveButton("Use voice", null)
@@ -500,80 +491,33 @@ class MainActivity : Activity() {
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                KittenVoiceEngine.speak(
-                    this,
-                    "Hello. This is a preview of your selected English voice. Remindo will use this voice for your reminders.",
-                    speakerIds[selectedIndex],
-                    speed = 0.96f,
-                    usage = android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-                    onError = { message ->
-                        runOnUiThread {
-                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                        }
-                    }
+                val voice = voices[selectedIndex]
+                engine.voice = voice
+                engine.setLanguage(voice.locale)
+                engine.setSpeechRate(0.96f)
+                engine.setPitch(1.0f)
+                engine.speak(
+                    "Hello. This is a preview of your selected Android Text-to-Speech voice.",
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "remindo-voice-preview"
                 )
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val sid = speakerIds[selectedIndex]
+                val voice = voices[selectedIndex]
                 prefs.edit()
-                    .putInt("kitten_voice_sid", sid)
-                    .putString("english_voice_name", "kitten:$sid")
-                    .putString("english_voice_label", "Natural English · Male voice ${selectedIndex + 1}")
+                    .putString("english_voice_name", voice.name)
+                    .putString("english_voice_label", labels[selectedIndex])
                     .apply()
+                configureWebSpeechEngine()
                 dialog.dismiss()
                 webView.evaluateJavascript(
                     "window.dispatchEvent(new Event('remindo-voice-updated'))", null
                 )
-                Toast.makeText(this, "Natural English voice selected", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Android Text-to-Speech voice selected", Toast.LENGTH_SHORT).show()
             }
         }
         dialog.show()
-    }
-
-    private fun downloadKittenVoice() {
-        val progress = ProgressDialog(this).apply {
-            setTitle("Preparing natural English voice")
-            setMessage("Downloading voice model… 0%")
-            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
-            max = 100
-            progress = 0
-            setCancelable(false)
-            show()
-        }
-
-        KittenVoiceEngine.download(
-            this,
-            onProgress = { percent ->
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        progress.progress = percent
-                        progress.setMessage("Downloading and installing voice… $percent%")
-                    }
-                }
-            },
-            onComplete = {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        progress.dismiss()
-                        Toast.makeText(this, "English neural voice is ready for offline use", Toast.LENGTH_LONG).show()
-                        showVoicePicker()
-                    }
-                }
-            },
-            onError = { message ->
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        progress.dismiss()
-                        AlertDialog.Builder(this)
-                            .setTitle("Voice download failed")
-                            .setMessage(message)
-                            .setPositiveButton("Try again") { _, _ -> downloadKittenVoice() }
-                            .setNegativeButton("Cancel", null)
-                            .show()
-                    }
-                }
-            }
-        )
     }
 
     private fun registerAccount(openSettings: Boolean) {
@@ -983,42 +927,14 @@ class MainActivity : Activity() {
                 pitch = pitch.coerceIn(0.5f, 2.0f),
                 utteranceId = utteranceId.ifBlank { "remindo-${System.currentTimeMillis()}" }.take(100)
             )
-            val speakWithNeuralVoice = {
-                val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-                    .getInt("kitten_voice_sid", 0)
-                val accepted = KittenVoiceEngine.speak(
-                    this@MainActivity,
-                    request.text,
-                    sid,
-                    speed = request.rate.coerceIn(0.8f, 1.2f),
-                    usage = android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
-                    onStart = { dispatchWebSpeechEvent("start", request.utteranceId) },
-                    onComplete = { dispatchWebSpeechEvent("done", request.utteranceId) },
-                    onError = { error ->
-                        android.util.Log.e("RemindoKittenTTS", "Neural speech failed: $error")
-                        dispatchWebSpeechEvent("error", request.utteranceId)
-                    }
-                )
-                if (!accepted) {
-                    android.util.Log.e("RemindoKittenTTS", "Neural voice engine rejected speech request")
-                    dispatchWebSpeechEvent("error", request.utteranceId)
+            runOnUiThread {
+                if (!webSpeechTtsReady) {
+                    pendingWebSpeech = request
+                    initializeWebSpeechEngine()
+                } else {
+                    speakWithWebSpeechEngine(request)
                 }
             }
-
-            if (KittenVoiceEngine.isModelReady(this@MainActivity)) {
-                speakWithNeuralVoice()
-            } else {
-                KittenVoiceEngine.download(
-                    this@MainActivity,
-                    onProgress = {},
-                    onComplete = { speakWithNeuralVoice() },
-                    onError = { error ->
-                        android.util.Log.e("RemindoKittenTTS", "Could not prepare neural voice: $error")
-                        dispatchWebSpeechEvent("error", request.utteranceId)
-                    }
-                )
-            }
-            // Do not silently switch to Android/WebView's computer voice.
             return true
         }
 
