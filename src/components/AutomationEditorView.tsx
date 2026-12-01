@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useMemo } from "react";
+import { ChevronLeft, Plus } from "lucide-react";
 import { formatAutomationDaysLabel } from "../services/storage";
 import type { AutomationItem } from "../types/reminder";
 import { BrushStrokeRow } from "./BrushStrokeRow";
@@ -12,7 +12,6 @@ interface AutomationEditorViewProps {
   onEditItem: (item: AutomationItem) => void;
 }
 
-const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 function formatTime12(hour: number, minute: number): string {
   const d = new Date();
@@ -24,53 +23,6 @@ function formatTime12(hour: number, minute: number): string {
   }).format(d);
 }
 
-interface CalendarCell {
-  day: number;
-  inCurrentMonth: boolean;
-  dateKey: string;
-}
-
-function buildCalendarCells(year: number, month: number): CalendarCell[] {
-  const firstDay = new Date(year, month, 1);
-  // Monday = 0 ... Sunday = 6
-  const startOffset = (firstDay.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const prevMonthDays = new Date(year, month, 0).getDate();
-
-  const cells: CalendarCell[] = [];
-  for (let i = startOffset - 1; i >= 0; i--) {
-    const d = prevMonthDays - i;
-    const prevDate = new Date(year, month - 1, d);
-    cells.push({
-      day: d,
-      inCurrentMonth: false,
-      dateKey: `${prevDate.getFullYear()}-${prevDate.getMonth()}-${d}`,
-    });
-  }
-
-  for (let d = 1; d <= daysInMonth; d++) {
-    cells.push({
-      day: d,
-      inCurrentMonth: true,
-      dateKey: `${year}-${month}-${d}`,
-    });
-  }
-
-  const remainder = cells.length % 7;
-  if (remainder !== 0) {
-    const trailing = 7 - remainder;
-    for (let d = 1; d <= trailing; d++) {
-      const nextDate = new Date(year, month + 1, d);
-      cells.push({
-        day: d,
-        inCurrentMonth: false,
-        dateKey: `${nextDate.getFullYear()}-${nextDate.getMonth()}-${d}`,
-      });
-    }
-  }
-  return cells;
-}
-
 export function AutomationEditorView({
   presetKind,
   automations,
@@ -80,12 +32,6 @@ export function AutomationEditorView({
 }: AutomationEditorViewProps) {
   const isTablets = presetKind === "tablets";
   const isHydration = presetKind === "hydration";
-  const today = useMemo(() => new Date(), []);
-
-  const [calYear, setCalYear] = useState(() => today.getFullYear());
-  const [calMonth, setCalMonth] = useState(() => today.getMonth());
-  const [selectedDay, setSelectedDay] = useState(() => today.getDate());
-
   const sectionItems = useMemo(() => {
     return automations
       .filter(
@@ -95,38 +41,6 @@ export function AutomationEditorView({
         a.hour !== b.hour ? a.hour - b.hour : a.minute - b.minute
       );
   }, [automations, presetKind]);
-
-  const calendarCells = useMemo(
-    () => buildCalendarCells(calYear, calMonth),
-    [calYear, calMonth]
-  );
-
-  const monthTitle = useMemo(() => {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "long",
-      year: "numeric",
-    }).format(new Date(calYear, calMonth, 1));
-  }, [calYear, calMonth]);
-
-  const goPrevMonth = () => {
-    if (calMonth === 0) {
-      setCalMonth(11);
-      setCalYear((y) => y - 1);
-    } else {
-      setCalMonth((m) => m - 1);
-    }
-    setSelectedDay(1);
-  };
-
-  const goNextMonth = () => {
-    if (calMonth === 11) {
-      setCalMonth(0);
-      setCalYear((y) => y + 1);
-    } else {
-      setCalMonth((m) => m + 1);
-    }
-    setSelectedDay(1);
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(circle_at_68%_12%,rgba(182,226,207,0.55),rgba(246,251,249,1)_52%)] text-[#1E2523]">
@@ -150,71 +64,8 @@ export function AutomationEditorView({
           </h1>
         </header>
 
-        {/* Month Controls */}
-        <div className="flex items-center justify-end px-5 pt-0.5 pb-2.5">
-          <div className="flex items-center gap-2 text-[13.5px] font-medium text-[#2A3330]">
-            <button
-              type="button"
-              onClick={goPrevMonth}
-              aria-label="Previous month"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-[#2A3330]/75 transition-colors hover:bg-[#4E9D80]/15"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-[98px] text-center">{monthTitle}</span>
-            <button
-              type="button"
-              onClick={goNextMonth}
-              aria-label="Next month"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-[#2A3330]/75 transition-colors hover:bg-[#4E9D80]/15"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Calendar Grid */}
-        <section aria-label="Calendar" className="px-4 pb-4">
-          <div className="grid grid-cols-7 text-center text-[12px] font-medium text-[#2A3330]">
-            {WEEKDAY_INITIALS.map((wd, idx) => (
-              <div key={`${wd}-${idx}`} className="py-1">
-                {wd}
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-0.5 grid grid-cols-7 gap-y-1 text-center">
-            {calendarCells.map((cell) => {
-              const isSelected = cell.inCurrentMonth && cell.day === selectedDay;
-              return (
-                <div
-                  key={cell.dateKey}
-                  className="flex items-center justify-center"
-                >
-                  <button
-                    type="button"
-                    disabled={!cell.inCurrentMonth}
-                    onClick={() => {
-                      if (cell.inCurrentMonth) setSelectedDay(cell.day);
-                    }}
-                    className={`font-mono-tabular flex h-8 w-8 items-center justify-center rounded-full text-[13.5px] transition-all ${
-                      isSelected
-                        ? "bg-[#4E9D80] font-semibold text-white shadow-[0_0_0_4px_rgba(78,157,128,0.18)]"
-                        : cell.inCurrentMonth
-                        ? "font-normal text-[#2C312F] hover:bg-[#4E9D80]/12"
-                        : "cursor-default font-normal text-[#BCC5C1]"
-                    }`}
-                  >
-                    {cell.day}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Orange Add Button after Calendar */}
-        <div className="px-5 pb-4">
+        {/* Add Button */}
+        <div className="px-5 pt-2 pb-4">
           <button
             type="button"
             onClick={onAddItem}
