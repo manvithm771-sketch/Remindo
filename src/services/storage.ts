@@ -45,6 +45,7 @@ declare global {
       isCallingAccountEnabled(): boolean;
       getRequiredPermissionStatus(): string;
       requestNotificationPermission(): boolean;
+      requestPhoneStatePermission(): boolean;
       openExactAlarmPermissionSettings(): boolean;
       openCallingAccountSetup(): boolean;
       openVoicePicker(): boolean;
@@ -315,6 +316,7 @@ export const VoiceSettingsStore = {
 export interface RequiredPermissionStatus {
   notifications: boolean;
   exactAlarms: boolean;
+  phoneState: boolean;
   callingAccount: boolean;
 }
 
@@ -323,14 +325,17 @@ export const RequiredPermissionsStore = {
     return isNativeAndroid();
   },
   get(): RequiredPermissionStatus {
-    if (!isNativeAndroid()) return { notifications: true, exactAlarms: true, callingAccount: true };
+    if (!isNativeAndroid()) return { notifications: true, exactAlarms: true, phoneState: true, callingAccount: true };
     return nativeJson<RequiredPermissionStatus>(
       () => window.RemindoNative!.getRequiredPermissionStatus(),
-      { notifications: false, exactAlarms: false, callingAccount: false }
+      { notifications: false, exactAlarms: false, phoneState: false, callingAccount: false }
     );
   },
   requestNotifications(): void {
     window.RemindoNative?.requestNotificationPermission();
+  },
+  requestPhoneStatePermission(): void {
+    window.RemindoNative?.requestPhoneStatePermission();
   },
   openExactAlarmSettings(): void {
     window.RemindoNative?.openExactAlarmPermissionSettings();
