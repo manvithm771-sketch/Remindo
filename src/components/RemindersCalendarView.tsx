@@ -118,11 +118,11 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-2 pb-10 md:px-8">
         <section aria-label="Calendar" className="pt-1 pb-2">
-          <div className="flex items-center justify-between pb-2">
+          <div className="flex items-center justify-center gap-1 pb-2">
             <button type="button" aria-label="Previous month" onClick={() => {
               if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
               else setCalMonth(m => m - 1);
-            }} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#4E9D80]/30 bg-[#E6F4EE]/70 text-[#1E2523]">
+            }} className="flex h-9 w-9 items-center justify-center text-[#1E2523]">
               <ChevronLeft className="h-5 w-5" />
             </button>
             <span className="text-base font-bold text-[#1E2523]">{monthLabel}</span>
