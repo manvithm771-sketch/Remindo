@@ -610,8 +610,12 @@ class MainActivity : Activity() {
             val exactAlarmsGranted =
                 android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
                     (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)
+            // Android exposes the enabled state on the registered PhoneAccount.
+            // callCapablePhoneAccounts alone can be incomplete on some OEM builds.
             val callingAccountEnabled = try {
-                telecom.callCapablePhoneAccounts.contains(accountHandle)
+                val registeredAccount = telecom.getPhoneAccount(accountHandle)
+                registeredAccount?.isEnabled == true ||
+                    telecom.callCapablePhoneAccounts.contains(accountHandle)
             } catch (_: Exception) {
                 false
             }
