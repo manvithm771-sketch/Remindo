@@ -142,6 +142,16 @@ export function AutomationItemEditorView({
     const trimmedTitle = titleInput.trim();
     const trimmedNote = noteInput.trim();
 
+    const now = new Date();
+    const currentMinute = new Date(now);
+    currentMinute.setSeconds(0, 0);
+    const chosenTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), selectedHour, selectedMinute, 0, 0);
+    if (chosenTime.getTime() >= currentMinute.getTime() &&
+        chosenTime.getTime() < currentMinute.getTime() + 2 * 60 * 1000) {
+      onToast("Choose a time at least 2 minutes from now.");
+      return null;
+    }
+
     if (isHydration) {
       if (!trimmedNote) {
         onToast("Select water quantity.");
@@ -323,6 +333,7 @@ export function AutomationItemEditorView({
             label="Time"
             hour24={selectedHour}
             minute={selectedMinute}
+            allowPastTime
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
