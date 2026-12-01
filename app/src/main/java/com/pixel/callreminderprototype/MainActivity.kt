@@ -462,6 +462,7 @@ class MainActivity : Activity() {
             ?.filter { it.locale.language == "en" }
             ?.sortedWith(
                 compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
+                    .thenByDescending { hasMaleVoiceHint(it.name) }
                     .thenByDescending { it.quality }
                     .thenByDescending { it.locale.country == "IN" }
                     .thenBy { it.name }
