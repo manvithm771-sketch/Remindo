@@ -4,6 +4,7 @@ export interface ReminderItem {
   id: string;
   title: string;
   timeMillis: number;
+  startAt?: number;
   language: string;
   repeat: RepeatMode;
   enabled: boolean;
@@ -14,6 +15,7 @@ export type AutomationType = "REMINDER" | "WEATHER";
 
 export interface AutomationItem {
   id: string;
+  startAt?: number;
   type: AutomationType;
   category?: "tablets" | "auto" | "hydration";
   title: string;
@@ -65,6 +67,7 @@ export type TabId = "reminder" | "automation" | "todo";
 export type ActiveScreen =
   | { kind: "home" }
   | { kind: "call-history" }
+  | { kind: "reminders-calendar" }
   | { kind: "settings" }
   | { kind: "general-settings" }
   | { kind: "weather-settings" }
