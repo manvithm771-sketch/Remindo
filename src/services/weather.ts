@@ -90,7 +90,7 @@ export async function buildWeatherReport(city: string): Promise<string> {
   const lowC = low;
 
   const rainAdvice =
-    rain >= 40
+    rain >= 60
       ? "Rain is likely today. Carry an umbrella if you're going outside."
       : "No significant rain is expected today. You can go outside freely without an umbrella.";
 
