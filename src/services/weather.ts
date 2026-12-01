@@ -103,7 +103,7 @@ export async function buildWeatherReport(city: string): Promise<string> {
       " It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable.";
   }
 
-  return `Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temp} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${rainAdvice}${temperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
+  return `Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temp} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${rainAdvice}${temperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
 }
 
 export interface WeatherSnapshot {
@@ -318,7 +318,7 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
     spokenTemperatureAdvice =
       " It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable.";
   }
-  const spokenReport = `Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temperatureC} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${spokenRainAdvice}${spokenTemperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
+  const spokenReport = `Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temperatureC} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${spokenRainAdvice}${spokenTemperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
 
   return {
     city: resolvedCity,
