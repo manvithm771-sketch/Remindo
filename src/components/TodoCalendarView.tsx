@@ -53,7 +53,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(circle_at_68%_12%,rgba(182,226,207,0.55),rgba(246,251,249,1)_52%)] text-[#1E2523]">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-3 pb-1 md:pl-2 md:pr-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-6 pb-1 md:pl-2 md:pr-8">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
