@@ -371,13 +371,13 @@ export function AutomationView({
               className="flex flex-1 flex-col items-center justify-between rounded-[24px] border-[2px] border-[#471700] bg-[#FEEBCC] px-3 py-4 text-center shadow-[3px_4px_0_#471700] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#471700]"
             >
               <h2 className="w-full truncate text-center text-[14px] font-semibold text-[#181411]">
-                Bill Reminder
+                Auto Reminder
               </h2>
 
               <div className="my-3 flex h-[88px] w-full items-center justify-center">
                 <img
                   src="./automation-assets/auto-reminder-gear.png"
-                  alt="Bill Reminder"
+                  alt="Auto Reminder"
                   className="h-[84px] w-auto object-contain"
                 />
               </div>
