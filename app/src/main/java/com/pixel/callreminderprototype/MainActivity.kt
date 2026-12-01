@@ -299,9 +299,22 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) {
             ReminderStore.scheduleAll(this)
             AutomationStore.scheduleAll(this)
-            webView.post {
-                webView.evaluateJavascript("window.dispatchEvent(new Event('remindo-permissions-updated'))", null)
+            // Telecom settings on some Android builds persist the enabled
+            // PhoneAccount shortly after the settings Activity returns.
+            // Re-read status more than once so the WebView does not remain
+            // stuck on the permission gate with a stale pre-settings result.
+            val refreshPermissionEvent = Runnable {
+                if (::webView.isInitialized) {
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new Event('remindo-permissions-updated'))",
+                        null
+                    )
+                }
             }
+            webView.post(refreshPermissionEvent)
+            webView.postDelayed(refreshPermissionEvent, 350)
+            webView.postDelayed(refreshPermissionEvent, 900)
+            webView.postDelayed(refreshPermissionEvent, 1800)
         }
     }
 
