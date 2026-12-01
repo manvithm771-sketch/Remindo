@@ -79,6 +79,18 @@ export function AddWeatherView({
   };
 
   const triggerSlideComplete = (maxDragX: number) => {
+    const now = new Date();
+    const currentMinute = new Date(now);
+    currentMinute.setSeconds(0, 0);
+    const chosenTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), selectedHour, selectedMinute, 0, 0);
+    if (chosenTime.getTime() >= currentMinute.getTime() &&
+        chosenTime.getTime() < currentMinute.getTime() + 2 * 60 * 1000) {
+      onToast("Choose a time at least 2 minutes from now.");
+      setIsDragging(false);
+      setDragX(0);
+      setDragProgress(0);
+      return;
+    }
     setIsDragging(false);
     setDragX(maxDragX);
     setDragProgress(1);
@@ -152,6 +164,7 @@ export function AddWeatherView({
             label="Daily Weather Time"
             hour24={selectedHour}
             minute={selectedMinute}
+            allowPastTime
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
