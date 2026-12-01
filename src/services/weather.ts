@@ -95,12 +95,15 @@ export async function buildWeatherReport(city: string): Promise<string> {
       : "No significant rain is expected today. You can go outside freely without an umbrella.";
 
   let temperatureAdvice = "";
-  if (highC >= 32) {
+  if (highC < 23) {
     temperatureAdvice =
-      " It's going to be a hot day. Apply sunscreen before heading outside, avoid unnecessary exposure to strong sunlight, and today, drink at least 2 litres of water.";
-  } else if (highC <= 24) {
+      " Today’s weather is cool, wear the light jokect when you go outside and avoid the cold water.";
+  } else if (highC >= 24 && highC <= 30) {
     temperatureAdvice =
-      " It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable.";
+      " Today’s temperature is between 24 and 30 degrees Celsius. When you go outside take a lite sunscreen and today at least you drink 2 L of water.";
+  } else if (highC >= 32 && highC <= 35) {
+    temperatureAdvice =
+      " Today’s temperature is between 32 and 35 degrees Celsius. When you go outside do not forget teh sunscreen. Today at least you drink 3 L of water.";
   }
 
   return `Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temp} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${rainAdvice}${temperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
