@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, MapPin, RefreshCw } from "lucide-react";
+import { ChevronLeft, MapPin, Pencil, RefreshCw, X } from "lucide-react";
 import { formatAutomationDaysLabel } from "../services/storage";
 import {
   fetchDetailedWeather,
@@ -40,6 +40,7 @@ export function WeatherReportView({
   const [cityInput, setCityInput] = useState(
     () => weatherSettings.city.trim() || "Bengaluru"
   );
+  const [cityDialogOpen, setCityDialogOpen] = useState(false);
   const [weather, setWeather] = useState<DetailedWeather | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function WeatherReportView({
       enabled: weatherSettings.enabled,
     });
     void loadWeather(trimmed);
+    setCityDialogOpen(false);
   };
 
   return (
@@ -112,20 +114,25 @@ export function WeatherReportView({
 
         <div className="flex flex-1 flex-col px-5 pt-1 pb-8">
           <div className="space-y-4">
-            {/* City Input */}
-            <form onSubmit={handleCitySubmit}>
-              <div className="relative">
-                <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#F97316]" />
-                <input
-                  type="text"
-                  value={cityInput}
-                  onChange={(e) => setCityInput(e.target.value)}
-                  placeholder="Enter city (e.g. Bengaluru)"
-                  aria-label="City"
-                  className="min-h-[48px] w-full bg-transparent pr-3.5 pl-9 text-[16px] font-bold text-black placeholder:text-black/50 focus:outline-none"
-                />
-              </div>
-            </form>
+            {/* Current city and edit control */}
+            <div className="flex min-h-[48px] items-center gap-2 px-1">
+              <MapPin className="h-4 w-4 shrink-0 text-[#F97316]" />
+              <p className="text-[16px] font-bold text-black">
+                {weatherSettings.city.trim() || "Bengaluru"}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCityInput(weatherSettings.city.trim() || "Bengaluru");
+                  setCityDialogOpen(true);
+                }}
+                aria-label="Change city"
+                title="Change city"
+                className="ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5FAF7] text-[#4E9D80] transition-colors hover:bg-[#E7F3ED] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E9D80]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
 
             {/* Current Weather Hero (unboxed) */}
             <div aria-label="Current weather details" className="px-1">
@@ -218,6 +225,52 @@ export function WeatherReportView({
           </div>
         </div>
       </div>
+
+      {cityDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-5"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCityDialogOpen(false);
+          }}
+        >
+          <form
+            onSubmit={handleCitySubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="change-city-title"
+            className="w-full max-w-sm rounded-3xl border border-[#DCEBE3] bg-[#F5FAF7] p-5 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="change-city-title" className="text-[17px] font-semibold text-[#1E2523]">
+                Change city
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCityDialogOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#66736E] hover:bg-black/5"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <input
+              autoFocus
+              type="text"
+              value={cityInput}
+              onChange={(event) => setCityInput(event.target.value)}
+              placeholder="Enter city (e.g. Bengaluru)"
+              aria-label="City"
+              className="min-h-[48px] w-full rounded-xl border border-[#DCEBE3] bg-white/70 px-4 text-[15px] font-medium text-[#1E2523] placeholder:text-[#66736E]/70 focus:border-[#4E9D80] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="mt-4 min-h-[46px] w-full rounded-full bg-[#4E9D80] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#3F896E] active:scale-[0.99]"
+            >
+              Save city
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
