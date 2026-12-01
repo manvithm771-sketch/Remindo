@@ -132,6 +132,17 @@ export function ReminderEditorView({
       onToast("Please select a time.");
       return null;
     }
+    const [selectedYear, selectedMonth, selectedDay] = dateStr.split("-").map(Number);
+    const [selectedHour, selectedMinute] = timeStr.split(":").map(Number);
+    const scheduled = new Date(selectedYear, selectedMonth - 1, selectedDay, selectedHour, selectedMinute, 0, 0);
+    const now = new Date();
+    const minimum = new Date(now);
+    minimum.setSeconds(0, 0);
+    minimum.setMinutes(minimum.getMinutes() + 2);
+    if (scheduled.getTime() < minimum.getTime()) {
+      onToast("Choose a time at least 2 minutes from now.");
+      return null;
+    }
     return { trimmedTitle, trimmedDescription };
   };
 
@@ -302,6 +313,7 @@ export function ReminderEditorView({
               label="Time"
               hour24={currentHour24}
               minute={currentMinute}
+              selectedDate={dateStr || toDateInputValue(new Date())}
               isEmpty={!timeStr}
               onChange={(nextH, nextM) => {
                 setTimeStr(
