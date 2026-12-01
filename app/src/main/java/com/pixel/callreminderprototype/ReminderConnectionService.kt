@@ -42,23 +42,33 @@ class ReminderConnectionService : ConnectionService() {
             private var oneSecondAfterAnswer = false
             private var connectionEnded = false
             private var answeredAtMs = 0L
+            private var answerHandled = false
             private var reminderDeleted = false
             private val audioManager = getSystemService(AudioManager::class.java)
-            // Route the announcement through Android's active call audio path.
+            // Telecom owns call audio mode; preserve only the volume changed for speech.
             private var previousAnnouncementVolume: Int? = null
-            private var previousAudioMode: Int? = null
 
             init {
                 // Deliberately do not set a telephone-number address.
                 // The system call UI receives only the reminder display name.
                 setCallerDisplayName(title, TelecomManager.PRESENTATION_ALLOWED)
+                // Tell Telecom this is an app-generated VoIP-style call so it
+                // configures MODE_IN_COMMUNICATION for voice playback.
+                setAudioModeIsVoip(true)
+                Log.i(TAG, "Requested Telecom VoIP audio mode for reminder connection")
                 setRinging()
 
 
             }
 
             override fun onAnswer() {
-                Log.i(TAG, "Reminder answered; announcement scheduled after 1 second")
+                handleAnsweredCall()
+            }
+
+            private fun handleAnsweredCall() {
+                if (answerHandled || connectionEnded) return
+                answerHandled = true
+                Log.i(TAG, "Reminder answered; Telecom VoIP audio mode=${getAudioModeIsVoip()}; announcement scheduled after 1 second")
                 answeredAtMs = System.currentTimeMillis()
                 CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "answered")
                 setActive()
@@ -83,9 +93,10 @@ class ReminderConnectionService : ConnectionService() {
                     .joinToString(" ")
 
                 if (KittenVoiceEngine.isModelReady(this@ReminderConnectionService)) {
+                    Log.i(TAG, "Voice model ready; starting announcement")
                     speakNeuralAnnouncement(spokenText)
                 } else {
-                    Log.i(TAG, "Neural voice model missing; downloading before announcement")
+                    Log.w(TAG, "Voice model is not ready at answer time; downloading before announcement")
                     KittenVoiceEngine.download(
                         this@ReminderConnectionService,
                         onProgress = {},
@@ -148,12 +159,11 @@ class ReminderConnectionService : ConnectionService() {
                     if (previousAudioMode == null) {
                         previousAudioMode = audioManager.mode
                     }
-                    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
                     val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
                     audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
                     Log.i(
                         TAG,
-                        "Enabled in-call audio mode and raised call volume to $maximum for reminder announcement"
+                        "Telecom audio mode=${audioManager.mode}; raised call volume to $maximum for reminder announcement"
                     )
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not raise in-call volume; using current phone volume", error)
@@ -170,17 +180,6 @@ class ReminderConnectionService : ConnectionService() {
                         Log.w(TAG, "Could not restore previous call volume", error)
                     } finally {
                         previousAnnouncementVolume = null
-                    }
-                }
-                val oldMode = previousAudioMode
-                if (oldMode != null) {
-                    try {
-                        audioManager.mode = oldMode
-                        Log.i(TAG, "Restored previous audio mode")
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Could not restore previous audio mode", error)
-                    } finally {
-                        previousAudioMode = null
                     }
                 }
             }
