@@ -62,7 +62,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             aria-label="First Name"
             type="text"
             autoComplete="given-name"
-            placeholder="First Name"
+            placeholder=""
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             className={inputClass}
@@ -73,7 +73,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            placeholder="Phone Number"
+            placeholder=""
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
             className={inputClass}
@@ -84,7 +84,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             type="email"
             inputMode="email"
             autoComplete="email"
-            placeholder="Email"
+            placeholder=""
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={inputClass}
@@ -94,7 +94,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
             aria-label="Your City"
             type="text"
             autoComplete="address-level2"
-            placeholder="Your City"
+            placeholder=""
             value={city}
             onChange={(e) => setCity(e.target.value)}
             className={inputClass}
