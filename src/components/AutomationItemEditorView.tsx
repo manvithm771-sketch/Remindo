@@ -22,19 +22,19 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function getTabletMealOptions(
-  _hour24: number,
-  _minute: number
-): readonly string[] {
-  // Meal choice is independent of the call time: users can choose any meal.
-  return [
-    "Before Breakfast",
-    "After Breakfast",
-    "Before Lunch",
-    "After Lunch",
-    "Before Dinner",
-    "After Dinner",
-  ];
+function getTabletMealOptions(hour24: number): readonly string[] {
+  // Show meal choices only when the selected reminder time falls in that meal window.
+  if (hour24 >= 5 && hour24 < 12) {
+    return ["Before Breakfast", "After Breakfast"];
+  }
+  if (hour24 >= 12 && hour24 < 15) {
+    return ["Before Lunch", "After Lunch"];
+  }
+  if (hour24 >= 18 && hour24 < 23) {
+    return ["Before Dinner", "After Dinner"];
+  }
+  // 3 PM–6 PM and 11 PM–5 AM: no meal-timing choices.
+  return [];
 }
 
 export function AutomationItemEditorView({
@@ -59,18 +59,21 @@ export function AutomationItemEditorView({
   const [hasSelectedTime, setHasSelectedTime] = useState(Boolean(item));
   const [mealTiming, setMealTiming] = useState<string>(() => {
     if (!isTablets) return "";
-    const initialOptions = getTabletMealOptions(
-      item?.hour ?? 7,
-      item?.minute ?? 0
-    );
+    const initialOptions = getTabletMealOptions(item?.hour ?? 7);
     if (!initialOptions) return "";
     const saved = item?.mealTiming?.trim() ?? "";
     return initialOptions.includes(saved) ? saved : "";
   });
 
   const mealOptions = isTablets
-    ? getTabletMealOptions(selectedHour, selectedMinute)
+    ? getTabletMealOptions(selectedHour)
     : null;
+
+  useEffect(() => {
+    if (isTablets && mealTiming && !mealOptions?.includes(mealTiming)) {
+      setMealTiming("");
+    }
+  }, [isTablets, mealOptions, mealTiming]);
 
   const sliderTrackRef = useRef<HTMLDivElement | null>(null);
   const startClientXRef = useRef(0);
@@ -168,8 +171,9 @@ export function AutomationItemEditorView({
       return null;
     }
 
-    if (isTablets && !mealOptions?.includes(mealTiming)) {
-      onToast("Select before or after breakfast, lunch, or dinner.");
+    if (isTablets && mealOptions && mealOptions.length > 0 &&
+        !mealOptions.includes(mealTiming)) {
+      onToast("Select the available before or after meal timing.");
       return null;
     }
 
@@ -348,7 +352,7 @@ export function AutomationItemEditorView({
             }}
           />
 
-          {isTablets && mealOptions && (
+          {isTablets && hasSelectedTime && mealOptions && mealOptions.length > 0 && (
             <div>
               <span className="block text-[14px] font-bold text-black">
                 Meal Timing
