@@ -212,14 +212,6 @@ export function App() {
     onTriggerCall: handleTriggerCall,
   });
 
-  if (
-    userAccount &&
-    RequiredPermissionsStore.isNative() &&
-    (!permissionStatus.notifications || !permissionStatus.exactAlarms || !permissionStatus.callingAccount)
-  ) {
-    return <PermissionsOnboardingView status={permissionStatus} onRefresh={refreshPermissionStatus} />;
-  }
-
   const selectedTab = resolveTab(screen);
   const showBottomNav =
     screen.kind !== "call-history" &&
@@ -288,6 +280,14 @@ export function App() {
         }}
       />
     );
+  }
+
+  if (
+    userAccount &&
+    RequiredPermissionsStore.isNative() &&
+    (!permissionStatus.notifications || !permissionStatus.exactAlarms || !permissionStatus.callingAccount)
+  ) {
+    return <PermissionsOnboardingView status={permissionStatus} onRefresh={refreshPermissionStatus} />;
   }
 
   return (
