@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AutomationItem, ReminderItem } from "../types/reminder";
-import { formatAutomationDaysLabel } from "../services/storage";
 
 interface RemindersCalendarViewProps {
   reminders: ReminderItem[];
