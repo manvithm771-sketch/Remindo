@@ -4,7 +4,6 @@ import type {
   AutomationItem,
   IncomingCallPayload,
   ReminderItem,
-  CallHistoryItem,
   TodoItem,
   TabId,
   WeatherSettings,
@@ -101,9 +100,6 @@ export function App() {
   const [reminders, setReminders] = useState<ReminderItem[]>(() =>
     ReminderStore.all()
   );
-  const [callHistory, setCallHistory] = useState<CallHistoryItem[]>(() =>
-    CallHistoryStore.all()
-  );
   const [todos, setTodos] = useState<TodoItem[]>(() => TodoStore.all());
   const [automations, setAutomations] = useState<AutomationItem[]>(() =>
     AutomationStore.all()
@@ -170,7 +166,6 @@ export function App() {
     const syncNativeReminderState = () => {
       if (document.visibilityState === "hidden") return;
       setReminders(ReminderStore.all());
-      setCallHistory(CallHistoryStore.all());
     };
     window.addEventListener("focus", syncNativeReminderState);
     window.addEventListener("pageshow", syncNativeReminderState);
