@@ -6,7 +6,7 @@ interface TimePickerFieldProps {
   hour24: number;
   minute: number;
   isEmpty?: boolean;
-  minimumTimeMillis?: number;
+  selectedDate?: string;
   allowPastTime?: boolean;
   onChange: (hour24: number, minute: number) => void;
 }
@@ -244,7 +244,7 @@ export function TimePickerField({
   hour24,
   minute,
   isEmpty = false,
-  minimumTimeMillis,
+  selectedDate,
   allowPastTime = false,
   onChange,
 }: TimePickerFieldProps) {
@@ -255,14 +255,23 @@ export function TimePickerField({
   const [wheelPeriodIdx, setWheelPeriodIdx] = useState(initialParts.periodIdx);
 
   const isTimeSelectable = (hour24: number, minute: number) => {
-    if (minimumTimeMillis === undefined) return true;
     const now = new Date();
     const currentMinute = new Date(now);
     currentMinute.setSeconds(0, 0);
-    const candidate = new Date(now);
-    candidate.setHours(hour24, minute, 0, 0);
+    const candidate = selectedDate
+      ? (() => {
+          const [year, month, day] = selectedDate.split("-").map(Number);
+          return new Date(year, month - 1, day, hour24, minute, 0, 0);
+        })()
+      : new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour24, minute, 0, 0);
+    if (selectedDate) {
+      const selectedDayStart = new Date(candidate.getFullYear(), candidate.getMonth(), candidate.getDate()).getTime();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      if (selectedDayStart > todayStart) return true;
+    }
     if (allowPastTime && candidate.getTime() < currentMinute.getTime()) return true;
-    return candidate.getTime() >= minimumTimeMillis;
+    const minimum = currentMinute.getTime() + 2 * 60 * 1000;
+    return candidate.getTime() >= minimum;
   };
 
   const openTimeWheel = () => {
