@@ -243,22 +243,17 @@ export function App() {
           }}
         >
           <img
-            src="/assets/aistudio/Internet_connection.png"
+            src="./assets/aistudio/Internet_connection.png"
             alt="No Internet Connection"
             draggable={false}
-            className="h-full w-full select-none"
+            className="pointer-events-none h-full w-full select-none"
           />
           <button
             type="button"
             aria-label="Try again"
+            title="Try again"
             onClick={() => void checkInternetConnection()}
-            className="absolute border-0 bg-transparent p-0"
-            style={{
-              left: "6.5%",
-              top: "52%",
-              width: "36%",
-              height: "5.5%",
-            }}
+            className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent p-0"
           />
         </div>
       </div>
