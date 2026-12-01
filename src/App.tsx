@@ -399,7 +399,7 @@ export function App() {
           item={screen.item}
           onBack={() => setScreen({ kind: "home" })}
           onSave={(item) => {
-            setReminders(ReminderStore.save({ ...item, startAt: screen.item?.startAt ?? Date.now() }));
+            setReminders(ReminderStore.save({ ...item, startAt: screen.item?.startAt ?? item.timeMillis }));
             showToast(screen.item ? "Reminder saved." : "Reminder added.");
             setScreen({ kind: "home" });
           }}
