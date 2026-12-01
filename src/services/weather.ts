@@ -306,7 +306,19 @@ export async function fetchDetailedWeather(city: string): Promise<DetailedWeathe
     lowC
   );
 
-  const spokenReport = `Here is today's weather report for ${resolvedCity}. The current temperature is ${temperatureC} degrees Celsius, and the condition is ${spokenCondition}. It feels like ${feelsLikeC} degrees. Today's high is ${highC} degrees and low is ${lowC} degrees Celsius. The maximum chance of rain is ${rainChancePercent} percent. Humidity is ${humidityPercent} percent. Wind speed is ${windKmh} kilometres per hour. Sunrise is at ${sunrise} and sunset is at ${sunset}.`;
+  const spokenRainAdvice =
+    rainChancePercent >= 40
+      ? "Rain is likely today. Carry an umbrella if you're going outside."
+      : "No significant rain is expected today. You can go outside freely without an umbrella.";
+  let spokenTemperatureAdvice = "";
+  if (highC >= 32) {
+    spokenTemperatureAdvice =
+      " It's going to be a hot day. Apply sunscreen before heading outside, avoid unnecessary exposure to strong sunlight, and today, drink at least 2 litres of water.";
+  } else if (highC <= 24) {
+    spokenTemperatureAdvice =
+      " It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable.";
+  }
+  const spokenReport = `Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in ${resolvedCity}, the current temperature is ${temperatureC} degrees Celsius. The highest temperature today will be around ${highC} degrees, and the lowest will be ${lowC} degrees. ${spokenRainAdvice}${spokenTemperatureAdvice} The sun will rise at ${sunrise} and set at ${sunset}. That's your weather update, boss. Have a wonderful day!`;
 
   return {
     city: resolvedCity,
