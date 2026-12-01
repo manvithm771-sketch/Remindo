@@ -65,7 +65,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
           </button>
           <div className="min-w-0">
             <h1 className="truncate text-[27px] font-bold tracking-tight text-[#1E2523]">
-              Calendar
+              To do list Calendar
             </h1>
           </div>
         </div>
@@ -73,7 +73,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-0 pb-10 md:px-8">
         <section aria-label="Calendar" className="pt-1 pb-2">
-          <div className="flex items-center justify-between pb-2">
+          <div className="flex items-center justify-center gap-1 pb-2">
             <button
               type="button"
               aria-label="Previous month"
@@ -85,11 +85,11 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                   setCalMonth((m) => m - 1);
                 }
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#4E9D80]/30 bg-[#E6F4EE]/70 text-[#1E2523] transition-colors hover:bg-[#E6F4EE]"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-[#1E2523] transition-colors hover:bg-transparent"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <span className="text-base font-bold text-[#1E2523]">
+            <span className="min-w-[142px] text-center text-base font-bold text-[#1E2523]">
               {monthLabel}
             </span>
             <button
