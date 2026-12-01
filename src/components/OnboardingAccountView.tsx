@@ -43,7 +43,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
     });
   };
 
-  const inputClass = "absolute box-border h-[5.9%] rounded-[18px] bg-transparent py-0 pl-[15.5%] pr-[4%] text-[clamp(13px,2.2vh,18px)] leading-none font-medium text-[#141A5E] placeholder:text-[#141A5E] placeholder:opacity-100 focus:outline-none";
+  const inputClass = "absolute inset-0 h-full w-full box-border rounded-[18px] border-0 bg-transparent py-0 pl-[15.5%] pr-[4%] text-[clamp(13px,2.2vh,18px)] leading-normal font-medium text-[#141A5E] placeholder:text-[#141A5E] placeholder:opacity-100 focus:outline-none";
 
   return (
     <div className="flex min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#F8F9FB]">
@@ -58,48 +58,22 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           className="absolute inset-0 h-full w-full select-none object-fill"
         />
         <form onSubmit={handleSubmit} noValidate className="absolute inset-0">
-          <input
-            aria-label="First Name"
-            type="text"
-            autoComplete="given-name"
-            placeholder=""
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            className={inputClass}
-            style={{ left: "3.3%", top: "37.4%", width: "93.4%" }}
-          />
-          <input
-            aria-label="Phone Number"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder=""
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-            className={inputClass}
-            style={{ left: "3.3%", top: "46.5%", width: "93.4%" }}
-          />
-          <input
-            aria-label="Email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder=""
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
-            style={{ left: "3.3%", top: "55.8%", width: "93.4%" }}
-          />
-          <input
-            aria-label="Your City"
-            type="text"
-            autoComplete="address-level2"
-            placeholder=""
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className={inputClass}
-            style={{ left: "3.3%", top: "65.0%", width: "93.4%" }}
-          />
+          <div className="absolute" style={{ left: "3.3%", top: "36.5%", width: "93.4%", height: "6.5%" }}>
+            <input aria-label="First Name" type="text" autoComplete="given-name" value={firstName}
+              onChange={(e) => setFirstName(e.target.value)} className={inputClass} />
+          </div>
+          <div className="absolute" style={{ left: "3.3%", top: "45.7%", width: "93.4%", height: "6.5%" }}>
+            <input aria-label="Phone Number" type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)} className={inputClass} />
+          </div>
+          <div className="absolute" style={{ left: "3.3%", top: "55.0%", width: "93.4%", height: "6.5%" }}>
+            <input aria-label="Email" type="email" inputMode="email" autoComplete="email" value={email}
+              onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+          </div>
+          <div className="absolute" style={{ left: "3.3%", top: "64.1%", width: "93.4%", height: "6.5%" }}>
+            <input aria-label="Your City" type="text" autoComplete="address-level2" value={city}
+              onChange={(e) => setCity(e.target.value)} className={inputClass} />
+          </div>
           <button
             type="submit"
             aria-label="Create account"
@@ -109,7 +83,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           {error && (
             <p
               role="alert"
-              className="absolute left-[6%] right-[6%] top-[83.2%] text-center text-[clamp(11px,1.7vh,14px)] font-semibold text-[#C62828]"
+              className="absolute left-[6%] right-[6%] top-[82.0%] text-center text-[clamp(11px,1.7vh,14px)] font-semibold text-[#C62828]"
             >
               {error}
             </p>
