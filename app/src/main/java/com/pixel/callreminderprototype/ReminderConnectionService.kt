@@ -2,6 +2,8 @@ package com.pixel.callreminderprototype
 
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.AudioDeviceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Connection
@@ -47,6 +49,9 @@ class ReminderConnectionService : ConnectionService() {
             private val audioManager = getSystemService(AudioManager::class.java)
             // Telecom owns call audio mode; preserve only the volume changed for speech.
             private var previousAnnouncementVolume: Int? = null
+            private var previousCommunicationDevice: AudioDeviceInfo? = null
+            private var previousSpeakerphoneOn: Boolean? = null
+            private var communicationRouteChanged = false
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -110,6 +115,7 @@ class ReminderConnectionService : ConnectionService() {
 
             private fun speakNeuralAnnouncement(spokenText: String) {
                 if (connectionEnded) return
+                forceAnnouncementToSpeaker()
                 raiseCallVolumeForAnnouncement()
                 val sid = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
                     .getInt("kitten_voice_sid", 0)
@@ -150,6 +156,58 @@ class ReminderConnectionService : ConnectionService() {
                 Log.i(TAG, "One-time reminder deleted after call was handled: $oneTimeReminderId")
             }
 
+            /** Route this locally generated reminder announcement to the phone speaker. */
+            private fun forceAnnouncementToSpeaker() {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        previousCommunicationDevice = audioManager.communicationDevice
+                        val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+                            it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                        }
+                        if (speaker != null) {
+                            communicationRouteChanged = audioManager.setCommunicationDevice(speaker)
+                            Log.i(TAG, "Requested built-in speaker communication route; accepted=$communicationRouteChanged")
+                        } else {
+                            Log.w(TAG, "Built-in speaker is not available as a communication device")
+                        }
+                    } else {
+                        previousSpeakerphoneOn = audioManager.isSpeakerphoneOn
+                        @Suppress("DEPRECATION")
+                        audioManager.isSpeakerphoneOn = true
+                        communicationRouteChanged = true
+                        Log.i(TAG, "Enabled legacy speakerphone route for reminder announcement")
+                    }
+                } catch (error: Exception) {
+                    Log.e(TAG, "Could not route reminder announcement to speaker", error)
+                }
+            }
+
+            private fun restoreCommunicationRoute() {
+                if (!communicationRouteChanged) return
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val previous = previousCommunicationDevice
+                        if (previous != null) {
+                            audioManager.setCommunicationDevice(previous)
+                        } else {
+                            audioManager.clearCommunicationDevice()
+                        }
+                        previousCommunicationDevice = null
+                    } else {
+                        previousSpeakerphoneOn?.let {
+                            @Suppress("DEPRECATION")
+                            audioManager.isSpeakerphoneOn = it
+                        }
+                        previousSpeakerphoneOn = null
+                    }
+                    Log.i(TAG, "Restored communication audio route")
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not restore communication audio route", error)
+                } finally {
+                    communicationRouteChanged = false
+                }
+            }
+
             private fun raiseCallVolumeForAnnouncement() {
                 try {
                     if (previousAnnouncementVolume == null) {
@@ -185,6 +243,7 @@ class ReminderConnectionService : ConnectionService() {
                 connectionEnded = true
                 KittenVoiceEngine.stop()
                 restoreCallVolume()
+                restoreCommunicationRoute()
                 mainHandler.removeCallbacksAndMessages(null)
             }
 
