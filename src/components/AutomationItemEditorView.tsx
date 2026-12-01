@@ -146,6 +146,12 @@ export function AutomationItemEditorView({
     const trimmedTitle = titleInput.trim();
     const trimmedNote = noteInput.trim();
 
+    // Hydration quantity is mandatory: never save a reminder with an unset amount.
+    if (isHydration && !trimmedNote) {
+      onToast("Please set quantity.");
+      return null;
+    }
+
     if (!hasSelectedTime) {
       onToast("Please select a time.");
       return null;
@@ -161,12 +167,7 @@ export function AutomationItemEditorView({
       return null;
     }
 
-    if (isHydration) {
-      if (!trimmedNote) {
-        onToast("Select water quantity.");
-        return null;
-      }
-    } else if (!trimmedTitle) {
+    if (!isHydration && !trimmedTitle) {
       onToast(isTablets ? "Enter tablet name." : "Enter reminder name.");
       return null;
     }
