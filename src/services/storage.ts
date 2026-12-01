@@ -606,6 +606,7 @@ export const UserAccountStore = {
       firstName: parsed.firstName.trim(),
       phoneNumber: parsed.phoneNumber.trim(),
       email: parsed.email.trim(),
+      city: String(parsed.city ?? ""),
       createdAt: Number(parsed.createdAt ?? Date.now()),
     };
   },
@@ -615,6 +616,7 @@ export const UserAccountStore = {
       firstName: account.firstName.trim(),
       phoneNumber: account.phoneNumber.trim(),
       email: account.email.trim().toLowerCase(),
+      city: account.city.trim(),
       createdAt: Date.now(),
     };
     const serialized = JSON.stringify(record);
@@ -630,7 +632,8 @@ export const UserAccountStore = {
         !saved ||
         saved.firstName !== record.firstName ||
         saved.phoneNumber !== record.phoneNumber ||
-        saved.email !== record.email
+        saved.email !== record.email ||
+        String(saved.city ?? "") !== record.city
       ) {
         throw new Error("Your account could not be saved on this device. Please try again.");
       }
