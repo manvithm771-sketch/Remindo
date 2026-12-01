@@ -102,9 +102,9 @@ export function resolveSelectedVoice(): SpeechSynthesisVoice | null {
 export function buildAnnouncementText(title: string, customSpokenMessage?: string): string {
   const hour = new Date().getHours();
   let greeting = "";
-  if (hour >= 5 && hour <= 11) greeting = "Good morning.";
-  else if (hour >= 12 && hour <= 16) greeting = "Good afternoon.";
-  else greeting = "Good evening.";
+  if (hour >= 5 && hour <= 11) greeting = "Good morning!";
+  else if (hour >= 12 && hour <= 16) greeting = "Good afternoon!";
+  else greeting = "Good evening!";
 
   const spokenBody = customSpokenMessage && customSpokenMessage.trim().length > 0
     ? customSpokenMessage.trim()
