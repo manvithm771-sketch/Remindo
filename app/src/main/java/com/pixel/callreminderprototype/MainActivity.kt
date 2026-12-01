@@ -616,6 +616,9 @@ class MainActivity : Activity() {
     inner class RemindoBridge {
         @JavascriptInterface
         fun getRequiredPermissionStatus(): String {
+            val phoneStateGranted = android.os.Build.VERSION.SDK_INT < 23 ||
+                checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
             val notificationsGranted =
                 android.os.Build.VERSION.SDK_INT < 33 ||
                     checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
@@ -641,6 +644,7 @@ class MainActivity : Activity() {
             return JSONObject()
                 .put("notifications", notificationsGranted)
                 .put("exactAlarms", exactAlarmsGranted)
+                .put("phoneState", phoneStateGranted)
                 .put("callingAccount", callingAccountEnabled)
                 .toString()
         }
@@ -668,6 +672,21 @@ class MainActivity : Activity() {
                     } catch (_: Exception) {
                         openApplicationSettings()
                     }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun requestPhoneStatePermission(): Boolean {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT < 23 ||
+                    checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    notifyPermissionStatusChanged()
+                } else {
+                    requestPermissions(arrayOf(android.Manifest.permission.READ_PHONE_STATE), 914)
                 }
             }
             return true
