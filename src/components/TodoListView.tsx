@@ -27,6 +27,17 @@ export function TodoListView({
   const [quoteIndex, setQuoteIndex] = useState<number>(() =>
     pickNextQuoteIndex()
   );
+  const [swipeFeedback, setSwipeFeedback] = useState<"Completed" | "Missed" | null>(null);
+
+  const handleCompleteTodo = (id: string) => {
+    onCompleteTodo(id);
+    setSwipeFeedback("Completed");
+  };
+
+  const handleMarkMissed = (id: string) => {
+    onMarkMissed(id);
+    setSwipeFeedback("Missed");
+  };
 
   const currentQuote =
     MOTIVATION_QUOTES[quoteIndex % MOTIVATION_QUOTES.length];
@@ -134,13 +145,27 @@ export function TodoListView({
                   item={item}
                   index={index}
                   enableSwipe
-                  onCompleteTodo={onCompleteTodo}
-                  onMarkMissed={onMarkMissed}
+                  onCompleteTodo={handleCompleteTodo}
+                  onMarkMissed={handleMarkMissed}
                 />
               ))}
             </ul>
           )}
         </main>
+
+        {swipeFeedback && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mt-6 rounded-2xl border-2 px-5 py-4 text-center text-xl font-extrabold shadow-sm ${
+              swipeFeedback === "Completed"
+                ? "border-[#15803D] bg-[#DCFCE7] text-[#166534]"
+                : "border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]"
+            }`}
+          >
+            {swipeFeedback}
+          </div>
+        )}
       </div>
     </div>
   );
