@@ -6,6 +6,8 @@ interface TimePickerFieldProps {
   hour24: number;
   minute: number;
   isEmpty?: boolean;
+  minimumTimeMillis?: number;
+  allowPastTime?: boolean;
   onChange: (hour24: number, minute: number) => void;
 }
 
@@ -50,12 +52,14 @@ function WheelColumn<T extends string | number>({
   formatItem,
   label,
   onSelectIndex,
+  isItemDisabled,
 }: {
   items: readonly T[];
   selectedIndex: number;
   formatItem: (val: T) => string;
   label: string;
   onSelectIndex: (index: number) => void;
+  isItemDisabled?: (index: number) => boolean;
 }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const scrollTimerRef = useRef<number | null>(null);
@@ -90,15 +94,24 @@ function WheelColumn<T extends string | number>({
   const snapToNearest = () => {
     const el = listRef.current;
     if (!el) return;
-    const idx = Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT);
-    const clamped = Math.max(0, Math.min(items.length - 1, idx));
-    if (clamped !== selectedIndex) {
-      onSelectIndex(clamped);
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
+    let clamped = idx;
+    if (isItemDisabled?.(clamped)) {
+      for (let distance = 1; distance < items.length; distance++) {
+        const before = idx - distance;
+        const after = idx + distance;
+        if (before >= 0 && !isItemDisabled(before)) {
+          clamped = before;
+          break;
+        }
+        if (after < items.length && !isItemDisabled(after)) {
+          clamped = after;
+          break;
+        }
+      }
     }
-    el.scrollTo({
-      top: clamped * WHEEL_ITEM_HEIGHT,
-      behavior: "smooth",
-    });
+    if (clamped !== selectedIndex) onSelectIndex(clamped);
+    el.scrollTo({ top: clamped * WHEEL_ITEM_HEIGHT, behavior: "smooth" });
   };
 
   const handleScroll = () => {
@@ -191,12 +204,13 @@ function WheelColumn<T extends string | number>({
         <div className="h-[66px]" />
         {items.map((item, idx) => {
           const active = idx === selectedIndex;
+          const disabled = isItemDisabled?.(idx) ?? false;
           return (
             <button
               key={String(item)}
               type="button"
               onClick={() => {
-                if (suppressClickRef.current) return;
+                if (suppressClickRef.current || disabled) return;
                 if (idx !== lastTickIndexRef.current) {
                   playWheelTickSound(
                     idx < lastTickIndexRef.current ? "up" : "down"
@@ -209,8 +223,10 @@ function WheelColumn<T extends string | number>({
                   behavior: "smooth",
                 });
               }}
+              disabled={disabled}
+              aria-disabled={disabled}
               className={`font-mono-tabular flex h-[44px] w-full snap-center items-center justify-center text-[20px] transition-colors ${
-                active ? "font-bold text-black" : "font-medium text-black/45"
+                disabled ? "cursor-not-allowed text-black/15" : active ? "font-bold text-black" : "font-medium text-black/45"
               }`}
             >
               {formatItem(item)}
@@ -228,6 +244,8 @@ export function TimePickerField({
   hour24,
   minute,
   isEmpty = false,
+  minimumTimeMillis,
+  allowPastTime = false,
   onChange,
 }: TimePickerFieldProps) {
   const [timeWheelOpen, setTimeWheelOpen] = useState(false);
@@ -235,6 +253,17 @@ export function TimePickerField({
   const [wheelHourIdx, setWheelHourIdx] = useState(initialParts.hourIdx);
   const [wheelMinIdx, setWheelMinIdx] = useState(initialParts.minIdx);
   const [wheelPeriodIdx, setWheelPeriodIdx] = useState(initialParts.periodIdx);
+
+  const isTimeSelectable = (hour24: number, minute: number) => {
+    if (minimumTimeMillis === undefined) return true;
+    const now = new Date();
+    const currentMinute = new Date(now);
+    currentMinute.setSeconds(0, 0);
+    const candidate = new Date(now);
+    candidate.setHours(hour24, minute, 0, 0);
+    if (allowPastTime && candidate.getTime() < currentMinute.getTime()) return true;
+    return candidate.getTime() >= minimumTimeMillis;
+  };
 
   const openTimeWheel = () => {
     warmUpAudio();
@@ -289,6 +318,10 @@ export function TimePickerField({
                 selectedIndex={wheelMinIdx}
                 formatItem={(v) => String(v).padStart(2, "0")}
                 onSelectIndex={setWheelMinIdx}
+                isItemDisabled={(idx) => {
+                  const candidate = from12HourParts(wheelHourIdx, idx, wheelPeriodIdx);
+                  return !isTimeSelectable(candidate.hour, candidate.minute);
+                }}
               />
               <WheelColumn
                 label="Period"
@@ -315,10 +348,12 @@ export function TimePickerField({
                     wheelMinIdx,
                     wheelPeriodIdx
                   );
+                  if (!isTimeSelectable(next.hour, next.minute)) return;
                   onChange(next.hour, next.minute);
                   setTimeWheelOpen(false);
                 }}
-                className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90"
+                disabled={!isTimeSelectable(from12HourParts(wheelHourIdx, wheelMinIdx, wheelPeriodIdx).hour, from12HourParts(wheelHourIdx, wheelMinIdx, wheelPeriodIdx).minute)}
+                className="min-h-[44px] flex-1 rounded-xl bg-black text-sm font-semibold text-[#FADFB6] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Set Time
               </button>
