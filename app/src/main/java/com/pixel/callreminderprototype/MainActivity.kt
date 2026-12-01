@@ -159,6 +159,8 @@ class MainActivity : Activity() {
             )
         )
         setContentView(rootLayout)
+        ReminderNotification.createChannel(this)
+        requestReminderNotificationPermission()
         initializeWebSpeechEngine()
 
         // Prepare the offline male neural voice before the next scheduled call.
@@ -267,6 +269,14 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
         return container
+    }
+
+    private fun requestReminderNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 913)
+        }
     }
 
     private fun dp(value: Int): Int =
