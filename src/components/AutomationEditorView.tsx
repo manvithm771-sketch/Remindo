@@ -146,7 +146,7 @@ export function AutomationEditorView({
               ? "Tablets Reminder"
               : isHydration
                 ? "Hydration Reminder"
-                : "Auto Reminder"}
+                : "Bill Reminder"}
           </h1>
         </header>
 
@@ -226,7 +226,7 @@ export function AutomationEditorView({
                 ? "Add Tablet Reminder"
                 : isHydration
                   ? "Add Hydration Reminder"
-                  : "Add Auto Reminder"}
+                  : "Add Bill Reminder"}
             </span>
           </button>
         </div>
