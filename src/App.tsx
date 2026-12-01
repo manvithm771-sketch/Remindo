@@ -285,7 +285,7 @@ export function App() {
   if (
     userAccount &&
     RequiredPermissionsStore.isNative() &&
-    (!permissionStatus.notifications || !permissionStatus.exactAlarms || !permissionStatus.callingAccount)
+    (!permissionStatus.notifications || !permissionStatus.exactAlarms || !permissionStatus.phoneState || !permissionStatus.callingAccount)
   ) {
     return <PermissionsOnboardingView status={permissionStatus} onRefresh={refreshPermissionStatus} />;
   }
