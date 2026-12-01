@@ -967,11 +967,13 @@ class MainActivity : Activity() {
                 val firstName = account.optString("firstName", "").trim()
                 val phoneNumber = account.optString("phoneNumber", "").trim()
                 val email = account.optString("email", "").trim().lowercase(Locale.ROOT)
+                val city = account.optString("city", "").trim()
                 if (firstName.isBlank() || phoneNumber.isBlank() || email.isBlank()) return ""
                 JSONObject()
                     .put("firstName", firstName)
                     .put("phoneNumber", phoneNumber)
                     .put("email", email)
+                    .put("city", city)
                     .put("createdAt", account.optLong("createdAt", System.currentTimeMillis()))
                     .toString()
             } catch (_: Exception) {
@@ -986,14 +988,16 @@ class MainActivity : Activity() {
                 val firstName = o.optString("firstName", "").trim()
                 val phoneNumber = o.optString("phoneNumber", "").trim()
                 val email = o.optString("email", "").trim().lowercase(Locale.ROOT)
-                require(firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank()) {
-                    "Name, phone number and email are required"
+                val city = o.optString("city", "").trim()
+                require(firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank() && city.isNotBlank()) {
+                    "Name, phone number, email and city are required"
                 }
                 val createdAt = o.optLong("createdAt", System.currentTimeMillis())
                 val account = JSONObject()
                     .put("firstName", firstName)
                     .put("phoneNumber", phoneNumber)
                     .put("email", email)
+                    .put("city", city)
                     .put("createdAt", createdAt)
                 // AtomicFile + fsync: do not report account creation until committed.
                 DurableJsonStore.write(this@MainActivity, "user-account", account.toString())
