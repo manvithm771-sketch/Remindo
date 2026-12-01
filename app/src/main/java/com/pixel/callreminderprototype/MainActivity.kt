@@ -666,7 +666,7 @@ class MainActivity : Activity() {
                 ReminderStore.saveAll(this@MainActivity, next)
                 old.filter { previous -> next.none { it.id == previous.id && it.enabled } }
                     .forEach { ReminderStore.cancel(this@MainActivity, it.id) }
-                next.filter { it.enabled }.forEach { ReminderStore.schedule(this@MainActivity, it, allowRecentCatchUp = true) }
+                next.filter { it.enabled }.forEach { ReminderStore.schedule(this@MainActivity, it) }
                 getReminders()
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "Unable to save reminders").toString()
