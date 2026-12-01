@@ -15,6 +15,8 @@ import {
   ReminderStore,
   TodoStore,
   WeatherSettingsStore,
+  RequiredPermissionsStore,
+  type RequiredPermissionStatus,
 } from "./services/storage";
 import { useCallScheduler } from "./hooks/useCallScheduler";
 import { BottomNav } from "./components/BottomNav";
@@ -35,6 +37,7 @@ import { TodoProgressView } from "./components/TodoProgressView";
 import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
 import { OnboardingAccountView } from "./components/OnboardingAccountView";
 import { UserAccountStore } from "./services/storage";
+import { PermissionsOnboardingView } from "./components/PermissionsOnboardingView";
 
 function resolveTab(screen: ActiveScreen): TabId {
   if (
@@ -90,6 +93,10 @@ export function App() {
 
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
   const [userAccount, setUserAccount] = useState(() => UserAccountStore.get());
+  const [permissionStatus, setPermissionStatus] = useState<RequiredPermissionStatus>(() => RequiredPermissionsStore.get());
+  const refreshPermissionStatus = useCallback(() => {
+    setPermissionStatus(RequiredPermissionsStore.get());
+  }, []);
   const [reminders, setReminders] = useState<ReminderItem[]>(() =>
     ReminderStore.all()
   );
@@ -130,6 +137,20 @@ export function App() {
       window.clearInterval(intervalId);
     };
   }, [checkInternetConnection]);
+
+  useEffect(() => {
+    if (!userAccount || !RequiredPermissionsStore.isNative()) return;
+    const refresh = () => refreshPermissionStatus();
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("remindo-permissions-updated", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("remindo-permissions-updated", refresh);
+    };
+  }, [userAccount, refreshPermissionStatus]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -190,6 +211,14 @@ export function App() {
     onUpdateReminders: handleUpdateReminders,
     onTriggerCall: handleTriggerCall,
   });
+
+  if (
+    userAccount &&
+    RequiredPermissionsStore.isNative() &&
+    (!permissionStatus.notifications || !permissionStatus.exactAlarms || !permissionStatus.callingAccount)
+  ) {
+    return <PermissionsOnboardingView status={permissionStatus} onRefresh={refreshPermissionStatus} />;
+  }
 
   const selectedTab = resolveTab(screen);
   const showBottomNav =
