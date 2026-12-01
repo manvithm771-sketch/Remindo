@@ -157,7 +157,7 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             }
             val advicePart = if (temperatureAdvice.isNotBlank()) " $temperatureAdvice" else ""
 
-            return "Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in $resolvedCity, the current temperature is $temp degrees Celsius. The highest temperature today will be around $todayHigh degrees, and the lowest will be $todayLow degrees. $rainAdvice$advicePart The sun will rise at $sunrise and set at $sunset. That's your weather update, boss. Have a wonderful day!"
+            return "Here's your weather update for today. Today in $resolvedCity, the current temperature is $temp degrees Celsius. The highest temperature today will be around $todayHigh degrees, and the lowest will be $todayLow degrees. $rainAdvice$advicePart The sun will rise at $sunrise and set at $sunset. That's your weather update, boss. Have a wonderful day!"
         }
 
         data class HourlyWeatherSlot(
