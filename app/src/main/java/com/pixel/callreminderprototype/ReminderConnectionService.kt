@@ -44,7 +44,9 @@ class ReminderConnectionService : ConnectionService() {
             private var answeredAtMs = 0L
             private var reminderDeleted = false
             private val audioManager = getSystemService(AudioManager::class.java)
-            private var previousCallVolume: Int? = null
+            // Kitten TTS is played with USAGE_ASSISTANCE_ACCESSIBILITY, so its
+            // audible level follows STREAM_ACCESSIBILITY, not STREAM_VOICE_CALL.
+            private var previousAnnouncementVolume: Int? = null
 
             init {
                 // Deliberately do not set a telephone-number address.
@@ -113,6 +115,9 @@ class ReminderConnectionService : ConnectionService() {
                     },
                     onComplete = {
                         Log.i(TAG, "Male neural announcement audio playback completed")
+                        // Do not leave the user's accessibility volume changed
+                        // while the answered reminder call remains on screen.
+                        restoreCallVolume()
                     },
                     onError = { error ->
                         Log.e(TAG, "Male neural voice synthesis/playback failed; no system-voice fallback: $error")
@@ -134,25 +139,31 @@ class ReminderConnectionService : ConnectionService() {
 
             private fun raiseCallVolumeForAnnouncement() {
                 try {
-                    if (previousCallVolume == null) {
-                        previousCallVolume = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                    if (previousAnnouncementVolume == null) {
+                        previousAnnouncementVolume =
+                            audioManager.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY)
                     }
-                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
-                    Log.i(TAG, "Temporarily raised in-call volume to maximum for reminder speech")
+                    val maximum =
+                        audioManager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY)
+                    audioManager.setStreamVolume(AudioManager.STREAM_ACCESSIBILITY, maximum, 0)
+                    Log.i(
+                        TAG,
+                        "Temporarily raised accessibility speech volume to $maximum for reminder announcement"
+                    )
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not raise in-call volume; using current phone volume", error)
                 }
             }
 
             private fun restoreCallVolume() {
-                val previous = previousCallVolume ?: return
+                val previous = previousAnnouncementVolume ?: return
                 try {
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+                    audioManager.setStreamVolume(AudioManager.STREAM_ACCESSIBILITY, previous, 0)
+                    Log.i(TAG, "Restored previous accessibility speech volume")
                 } catch (error: Exception) {
-                    Log.w(TAG, "Could not restore previous in-call volume", error)
+                    Log.w(TAG, "Could not restore previous accessibility speech volume", error)
                 } finally {
-                    previousCallVolume = null
+                    previousAnnouncementVolume = null
                 }
             }
 
