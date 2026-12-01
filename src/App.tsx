@@ -58,6 +58,36 @@ function resolveTab(screen: ActiveScreen): TabId {
 }
 
 export function App() {
+  const [internetAvailable, setInternetAvailable] = useState(true);
+
+  const checkInternetConnection = useCallback(async () => {
+    if (!navigator.onLine) {
+      setInternetAvailable(false);
+      return false;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      await fetch(
+        `https://connectivitycheck.gstatic.com/generate_204?check=${Date.now()}`,
+        {
+          method: "GET",
+          mode: "no-cors",
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      );
+      setInternetAvailable(true);
+      return true;
+    } catch {
+      setInternetAvailable(false);
+      return false;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }, []);
+
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
   const [userAccount, setUserAccount] = useState(() => UserAccountStore.get());
   const [reminders, setReminders] = useState<ReminderItem[]>(() =>
@@ -77,6 +107,29 @@ export function App() {
     null
   );
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      void checkInternetConnection();
+    };
+    const handleOffline = () => {
+      setInternetAvailable(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    void checkInternetConnection();
+
+    const intervalId = window.setInterval(() => {
+      void checkInternetConnection();
+    }, 10000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.clearInterval(intervalId);
+    };
+  }, [checkInternetConnection]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -156,6 +209,40 @@ export function App() {
     else if (tab === "automation") setScreen({ kind: "automation" });
     else setScreen({ kind: "todo" });
   };
+
+  if (!internetAvailable) {
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#1F2E49]">
+        <div
+          className="relative shrink-0"
+          style={{
+            width: "min(100vw, 48dvh)",
+            aspectRatio: "768 / 1600",
+            maxHeight: "100dvh",
+          }}
+        >
+          <img
+            src="/assets/aistudio/Internet_connection.png"
+            alt="No Internet Connection"
+            draggable={false}
+            className="h-full w-full select-none"
+          />
+          <button
+            type="button"
+            aria-label="Try again"
+            onClick={() => void checkInternetConnection()}
+            className="absolute border-0 bg-transparent p-0"
+            style={{
+              left: "6.5%",
+              top: "52%",
+              width: "36%",
+              height: "5.5%",
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!userAccount) {
     return (
