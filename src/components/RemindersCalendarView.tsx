@@ -85,7 +85,7 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
             ? "Tablet"
             : item.category === "hydration"
               ? "Hydration"
-              : "Auto reminder";
+              : "Bill reminder";
         add(key, {
           id: item.id,
           title: item.title,
