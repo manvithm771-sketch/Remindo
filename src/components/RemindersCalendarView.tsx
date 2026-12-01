@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AutomationItem, ReminderItem } from "../types/reminder";
+import { BrushStrokeRow } from "./BrushStrokeRow";
 
 interface RemindersCalendarViewProps {
   reminders: ReminderItem[];
@@ -106,16 +107,16 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(circle_at_68%_12%,rgba(182,226,207,0.55),rgba(246,251,249,1)_52%)] text-[#1E2523]">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-3 pb-1 md:pl-2 md:pr-8">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-6 pb-1 md:pl-2 md:pr-8">
         <div className="flex min-w-0 items-center gap-1">
           <button type="button" onClick={onBack} aria-label="Back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#1E2523] transition-colors hover:bg-[#4E9D80]/12">
             <ChevronLeft className="h-7 w-7" />
           </button>
-          <h1 className="truncate text-[27px] font-bold tracking-tight text-[#1E2523]">Reminders Calendar</h1>
+          <h1 className="truncate text-[27px] font-bold tracking-tight text-[#1E2523]">Remindo Calendar</h1>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-0 pb-10 md:px-8">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-2 pb-10 md:px-8">
         <section aria-label="Calendar" className="pt-1 pb-2">
           <div className="flex items-center justify-between pb-2">
             <button type="button" aria-label="Previous month" onClick={() => {
@@ -164,14 +165,13 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
           ) : (
             <ul className="space-y-3">
               {selectedEntries.map((entry, index) => (
-                <li key={`${entry.id}-${index}`} className={`rounded-2xl border border-[#4E9D80]/25 bg-[#E6F4EE]/85 px-4 py-3 shadow-sm ${entry.enabled ? "" : "opacity-55"}`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-bold text-[#1E2523]">{entry.title}</p>
-                      <p className="mt-1 text-xs font-medium text-[#66736E]">{entry.kind}{entry.enabled ? "" : " · Paused"}</p>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold text-[#1E2523]">{entry.time}</span>
-                  </div>
+                <li key={`${entry.id}-${index}`} className={entry.enabled ? undefined : "opacity-55"}>
+                  <BrushStrokeRow
+                    index={index}
+                    title={entry.title}
+                    subtitle={`${entry.kind}${entry.enabled ? "" : " · Paused"}\\n${entry.time}`}
+                    showSerialNumber={false}
+                  />
                 </li>
               ))}
             </ul>
