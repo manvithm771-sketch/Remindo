@@ -43,6 +43,10 @@ declare global {
       openCallingAccounts(): boolean;
       registerCallingAccount(): boolean;
       isCallingAccountEnabled(): boolean;
+      getRequiredPermissionStatus(): string;
+      requestNotificationPermission(): boolean;
+      openExactAlarmPermissionSettings(): boolean;
+      openCallingAccountSetup(): boolean;
       openVoicePicker(): boolean;
       speakText(text: string, rate: number, pitch: number, utteranceId: string): boolean;
       stopSpeech(): void;
@@ -305,6 +309,34 @@ export const VoiceSettingsStore = {
   save(settings: VoiceSettings): void {
     if (isNativeAndroid()) window.RemindoNative!.saveVoiceSettings(JSON.stringify(settings));
     else localStorage.setItem(VOICE_KEY, JSON.stringify(settings));
+  },
+};
+
+export interface RequiredPermissionStatus {
+  notifications: boolean;
+  exactAlarms: boolean;
+  callingAccount: boolean;
+}
+
+export const RequiredPermissionsStore = {
+  isNative(): boolean {
+    return isNativeAndroid();
+  },
+  get(): RequiredPermissionStatus {
+    if (!isNativeAndroid()) return { notifications: true, exactAlarms: true, callingAccount: true };
+    return nativeJson<RequiredPermissionStatus>(
+      () => window.RemindoNative!.getRequiredPermissionStatus(),
+      { notifications: false, exactAlarms: false, callingAccount: false }
+    );
+  },
+  requestNotifications(): void {
+    window.RemindoNative?.requestNotificationPermission();
+  },
+  openExactAlarmSettings(): void {
+    window.RemindoNative?.openExactAlarmPermissionSettings();
+  },
+  openCallingAccountSetup(): void {
+    window.RemindoNative?.openCallingAccountSetup();
   },
 };
 
