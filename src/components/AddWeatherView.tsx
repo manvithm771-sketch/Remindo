@@ -31,6 +31,7 @@ export function AddWeatherView({
 }: AddWeatherViewProps) {
   const [selectedHour, setSelectedHour] = useState(item?.hour ?? 8);
   const [selectedMinute, setSelectedMinute] = useState(item?.minute ?? 0);
+  const [hasSelectedTime, setHasSelectedTime] = useState(Boolean(item));
 
   const sliderTrackRef = useRef<HTMLDivElement | null>(null);
   const startClientXRef = useRef(0);
@@ -79,6 +80,13 @@ export function AddWeatherView({
   };
 
   const triggerSlideComplete = (maxDragX: number) => {
+    if (!hasSelectedTime) {
+      onToast("Please select a time.");
+      setIsDragging(false);
+      setDragX(0);
+      setDragProgress(0);
+      return;
+    }
     const now = new Date();
     const currentMinute = new Date(now);
     currentMinute.setSeconds(0, 0);
@@ -164,10 +172,12 @@ export function AddWeatherView({
             label="Daily Weather Time"
             hour24={selectedHour}
             minute={selectedMinute}
+            isEmpty={!hasSelectedTime}
             allowPastTime
             onChange={(nextH, nextM) => {
               setSelectedHour(nextH);
               setSelectedMinute(nextM);
+              setHasSelectedTime(true);
             }}
           />
 
