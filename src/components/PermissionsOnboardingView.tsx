@@ -7,10 +7,11 @@ interface Props {
   onRefresh: () => void;
 }
 
-type StepId = "notifications" | "exactAlarms" | "callingAccount";
+type StepId = "notifications" | "exactAlarms" | "phoneState" | "callingAccount";
 const STEPS: { id: StepId; title: string; description: string; detail: string; action: string }[] = [
   { id: "notifications", title: "Allow notifications", description: "Remindo shows an alert before a scheduled reminder call.", detail: "Allow notifications so reminder alerts can appear when the app is not open.", action: "Allow notifications" },
   { id: "exactAlarms", title: "Allow alarms & reminders", description: "Remindo needs permission to schedule reminders at the times you select.", detail: "Android will open Alarms & reminders. Enable Allow setting alarms and reminders, then return to Remindo.", action: "Open alarm access" },
+  { id: "phoneState", title: "Allow phone status access", description: "Android requires this permission for Remindo to verify that its Calling Account is enabled.", detail: "Allow phone status access. Remindo uses it only to check the enabled state of its own reminder-calling account.", action: "Allow phone status access" },
   { id: "callingAccount", title: "Enable reminder calls", description: "Remindo uses Android Calling Accounts to show scheduled reminders as incoming reminder calls.", detail: "Enable Remindo in the Calling Accounts settings, then return to this page.", action: "Open calling accounts" },
 ];
 
@@ -41,6 +42,7 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
   const act = () => {
     if (step.id === "notifications") RequiredPermissionsStore.requestNotifications();
     else if (step.id === "exactAlarms") RequiredPermissionsStore.openExactAlarmSettings();
+    else if (step.id === "phoneState") RequiredPermissionsStore.requestPhoneStatePermission();
     else RequiredPermissionsStore.openCallingAccountSetup();
   };
 
@@ -53,14 +55,14 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
         </header>
         <div className="mb-5 flex items-center justify-between rounded-2xl bg-white/70 px-4 py-3">
           <span className="text-sm font-semibold">Setup progress</span>
-          <span className="text-sm font-bold tabular-nums">{completed} of 3 complete</span>
+          <span className="text-sm font-bold tabular-nums">{completed} of 4 complete</span>
         </div>
         <div className="mb-6 flex gap-2">
           {STEPS.map((item) => <div key={item.id} className={`h-1.5 flex-1 rounded-full ${status[item.id] ? "bg-[#287A4B]" : "bg-[#D8CBB9]"}`} />)}
         </div>
         <section className="rounded-[26px] border border-black/5 bg-white p-5 shadow-[0_16px_45px_rgba(25,25,29,0.08)]">
           <div className="mb-4 flex items-center justify-between">
-            <span className="rounded-full bg-[#F3EEE6] px-3 py-1 text-xs font-bold text-[#6C6256]">STEP {stepIndex + 1} OF 3</span>
+            <span className="rounded-full bg-[#F3EEE6] px-3 py-1 text-xs font-bold text-[#6C6256]">STEP {stepIndex + 1} OF 4</span>
             <span className={`text-xs font-bold ${status[step.id] ? "text-[#287A4B]" : "text-[#9B6B20]"}`}>{status[step.id] ? "Granted" : "Required"}</span>
           </div>
           <h2 className="text-xl font-bold">{step.title}</h2>
