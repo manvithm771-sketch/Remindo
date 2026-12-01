@@ -136,15 +136,28 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             val high = daily.getJSONArray("temperature_2m_max").optDouble(0)
             val low = daily.getJSONArray("temperature_2m_min").optDouble(0)
             val rain = daily.getJSONArray("precipitation_probability_max").optInt(0)
-            val sunrise = daily.getJSONArray("sunrise").optString(0).takeLast(5)
-            val sunset = daily.getJSONArray("sunset").optString(0).takeLast(5)
+            val sunrise = format12Hour(daily.getJSONArray("sunrise").optString(0))
+            val sunset = format12Hour(daily.getJSONArray("sunset").optString(0))
             val temp = current.getDouble("temperature_2m").toInt()
-            val feels = current.getDouble("apparent_temperature").toInt()
-            val humidity = current.getInt("relative_humidity_2m")
-            val wind = current.getDouble("wind_speed_10m").toInt()
             val condition = conditionText(current.getInt("weather_code"))
+            val todayHigh = high.toInt()
+            val todayLow = low.toInt()
 
-            return "Here is today's weather report for $resolvedCity. The current temperature is $temp degrees Celsius, and the condition is $condition. It feels like $feels degrees. Today's high is ${high.toInt()} degrees and low is ${low.toInt()} degrees Celsius. The maximum chance of rain is $rain percent. Humidity is $humidity percent. Wind speed is $wind kilometres per hour. Sunrise is at $sunrise and sunset is at $sunset."
+            val rainAdvice = if (rain >= 40) {
+                "Rain is likely today. Carry an umbrella if you're going outside."
+            } else {
+                "No significant rain is expected today. You can go outside freely without an umbrella."
+            }
+            val temperatureAdvice = when {
+                todayHigh >= 32 ->
+                    "It's going to be a hot day. Apply sunscreen before heading outside, avoid unnecessary exposure to strong sunlight, and today, drink at least 2 litres of water."
+                todayHigh <= 24 ->
+                    "It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable."
+                else -> ""
+            }
+            val advicePart = if (temperatureAdvice.isNotBlank()) " $temperatureAdvice" else ""
+
+            return "Hello boss! Good morning. Hope you're having a wonderful day. Here's your weather update for today. Today in $resolvedCity, the current temperature is $temp degrees Celsius. The highest temperature today will be around $todayHigh degrees, and the lowest will be $todayLow degrees. $rainAdvice$advicePart The sun will rise at $sunrise and set at $sunset. That's your weather update, boss. Have a wonderful day!"
         }
 
         data class HourlyWeatherSlot(
