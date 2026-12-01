@@ -52,7 +52,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
         style={{ aspectRatio: "720 / 1600" }}
       >
         <img
-          src="/assets/aistudio/Create_account.png"
+          src="./assets/aistudio/Create_account.png"
           alt="Remindo create account"
           draggable={false}
           className="absolute inset-0 h-full w-full select-none object-fill"
