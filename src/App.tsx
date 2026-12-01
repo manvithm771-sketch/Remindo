@@ -21,7 +21,7 @@ import {
 import { useCallScheduler } from "./hooks/useCallScheduler";
 import { BottomNav } from "./components/BottomNav";
 import { ReminderHomeView } from "./components/ReminderHomeView";
-import { CallHistoryView } from "./components/CallHistoryView";
+import { RemindersCalendarView } from "./components/RemindersCalendarView";
 import { RemindersListView } from "./components/RemindersListView";
 import { ReminderDetailView } from "./components/ReminderDetailView";
 import { ReminderEditorView } from "./components/ReminderEditorView";
@@ -44,7 +44,8 @@ function resolveTab(screen: ActiveScreen): TabId {
     screen.kind === "home" ||
     screen.kind === "reminders" ||
     screen.kind === "detail" ||
-    screen.kind === "editor"
+    screen.kind === "editor" ||
+    screen.kind === "reminders-calendar"
   ) {
     return "reminder";
   }
@@ -215,6 +216,7 @@ export function App() {
   const selectedTab = resolveTab(screen);
   const showBottomNav =
     screen.kind !== "call-history" &&
+    screen.kind !== "reminders-calendar" &&
     screen.kind !== "todo-editor" &&
     screen.kind !== "todo-calendar" &&
     screen.kind !== "todo-progress" &&
@@ -299,10 +301,7 @@ export function App() {
         <ReminderHomeView
           reminders={reminders}
           onAddReminder={() => setScreen({ kind: "editor", item: null })}
-          onOpenHistory={() => {
-            setCallHistory(CallHistoryStore.all());
-            setScreen({ kind: "call-history" });
-          }}
+          onOpenCalendar={() => setScreen({ kind: "reminders-calendar" })}
           onSelectReminder={(item, index) =>
             setScreen({ kind: "detail", item, index })
           }
@@ -358,9 +357,10 @@ export function App() {
         <TodoProgressView todos={todos} onBack={() => setScreen({ kind: "todo" })} />
       )}
 
-      {screen.kind === "call-history" && (
-        <CallHistoryView
-          history={callHistory}
+      {screen.kind === "reminders-calendar" && (
+        <RemindersCalendarView
+          reminders={reminders}
+          automations={automations}
           onBack={() => setScreen({ kind: "home" })}
         />
       )}
@@ -399,7 +399,7 @@ export function App() {
           item={screen.item}
           onBack={() => setScreen({ kind: "home" })}
           onSave={(item) => {
-            setReminders(ReminderStore.save(item));
+            setReminders(ReminderStore.save({ ...item, startAt: screen.item?.startAt ?? Date.now() }));
             showToast(screen.item ? "Reminder saved." : "Reminder added.");
             setScreen({ kind: "home" });
           }}
@@ -440,7 +440,7 @@ export function App() {
           item={screen.item ?? null}
           onBack={() => setScreen({ kind: "weather-report" })}
           onSave={(item, resolvedCity) => {
-            setAutomations(AutomationStore.save(item));
+            setAutomations(AutomationStore.save({ ...item, startAt: screen.item?.startAt ?? Date.now() }));
             const nextWeather: WeatherSettings = {
               city: resolvedCity,
               language: "en",
@@ -492,7 +492,7 @@ export function App() {
             })
           }
           onSave={(item) => {
-            setAutomations(AutomationStore.save(item));
+            setAutomations(AutomationStore.save({ ...item, startAt: screen.item?.startAt ?? Date.now() }));
             showToast("Daily automation saved.");
             setScreen({
               kind: "automation-editor",
