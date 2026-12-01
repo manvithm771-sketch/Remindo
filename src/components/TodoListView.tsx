@@ -31,7 +31,6 @@ export function TodoListView({
   const currentQuote =
     MOTIVATION_QUOTES[quoteIndex % MOTIVATION_QUOTES.length];
 
-  const startOfToday = getStartOfTodayMillis();
   // Keep overdue tasks visible so users can still record their outcome.
   // Future tasks remain visible but their cards disable completion gestures.
   const activeTodos = todos.filter((item) => !item.completed);
