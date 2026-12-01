@@ -172,7 +172,7 @@ export function App() {
           ? "bg-[#FADFB6] text-[#19191D]"
           : selectedTab === "automation"
             ? "bg-[#FADFB6] text-[#19191D]"
-            : "bg-[#0F0F10] text-[#F2F2F5]"
+            : "bg-[#FADFB6] text-[#19191D]"
       }`}
     >
       {screen.kind === "home" && (
