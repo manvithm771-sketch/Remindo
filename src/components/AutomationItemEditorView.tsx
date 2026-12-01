@@ -102,24 +102,24 @@ export function AutomationItemEditorView({
       ? "Edit Tablet Reminder"
       : isHydration
         ? "Edit Hydration Reminder"
-        : "Edit Bill Reminder"
+        : "Edit Auto Reminder"
     : isTablets
       ? "Add Tablet Reminder"
       : isHydration
         ? "Add Hydration Reminder"
-        : "Add Bill Reminder";
+        : "Add Auto Reminder";
 
   const actionLabel = item
     ? isTablets
       ? "Edit Tablet Reminder"
       : isHydration
         ? "Edit Hydration Reminder"
-        : "Edit Bill Reminder"
+        : "Edit Auto Reminder"
     : isTablets
       ? "Add Tablet Reminder"
       : isHydration
         ? "Add Hydration Reminder"
-        : "Add Bill Reminder";
+        : "Add Auto Reminder";
 
   const nameLabel = isTablets ? "Tablet Name" : "Reminder Name";
 
