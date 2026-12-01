@@ -155,10 +155,12 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                 "No significant rain is expected today. You can go outside freely without an umbrella."
             }
             val temperatureAdvice = when {
-                todayHigh >= 32 ->
-                    "It's going to be a hot day. Apply sunscreen before heading outside, avoid unnecessary exposure to strong sunlight, and today, drink at least 2 litres of water."
-                todayHigh <= 24 ->
-                    "It's going to be a cool day. Consider wearing a light jacket when you go outside. Avoid very cold water if it makes you uncomfortable."
+                todayHigh < 23 ->
+                    "Today’s weather is cool, wear the light jokect when you go outside and avoid the cold water."
+                todayHigh in 24..30 ->
+                    "Today’s temperature is between 24 and 30 degrees Celsius. When you go outside take a lite sunscreen and today at least you drink 2 L of water."
+                todayHigh in 32..35 ->
+                    "Today’s temperature is between 32 and 35 degrees Celsius. When you go outside do not forget teh sunscreen. Today at least you drink 3 L of water."
                 else -> ""
             }
             val advicePart = if (temperatureAdvice.isNotBlank()) " $temperatureAdvice" else ""
