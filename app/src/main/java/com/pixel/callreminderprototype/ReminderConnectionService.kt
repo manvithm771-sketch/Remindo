@@ -139,7 +139,7 @@ class ReminderConnectionService : ConnectionService() {
                     speed = 0.96f,
                     // Use the voice-communication route so Android sends speech
                     // through the answered call's earpiece/speaker path.
-                    usage = AudioAttributes.USAGE_MEDIA,
+                    usage = AudioAttributes.USAGE_VOICE_COMMUNICATION,
                     onStart = {
                         Log.i(TAG, "Male neural announcement audio playback started")
                     },
@@ -185,7 +185,7 @@ class ReminderConnectionService : ConnectionService() {
                         try {
                             engine.setAudioAttributes(
                                 AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                                     .build()
                             )
@@ -243,7 +243,7 @@ class ReminderConnectionService : ConnectionService() {
                                 restoreCallVolume()
                                 restoreCommunicationRoute()
                             } else {
-                                Log.i(TAG, "Android fallback reminder announcement queued")
+                                Log.i(TAG, "Android fallback reminder announcement queued; audio usage=VOICE_COMMUNICATION; call volume stream=VOICE_CALL")
                             }
                         } catch (error: Exception) {
                             Log.e(TAG, "Android fallback reminder speech setup failed", error)
@@ -322,10 +322,10 @@ class ReminderConnectionService : ConnectionService() {
                 try {
                     if (previousAnnouncementVolume == null) {
                         previousAnnouncementVolume =
-                            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
                     }
-                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maximum, 0)
+                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
                     Log.i(
                         TAG,
                         "Telecom audio mode=${audioManager.mode}; raised call volume to $maximum for reminder announcement"
@@ -339,7 +339,7 @@ class ReminderConnectionService : ConnectionService() {
                 val previous = previousAnnouncementVolume
                 if (previous != null) {
                     try {
-                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+                        audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
                         Log.i(TAG, "Restored previous call volume")
                     } catch (error: Exception) {
                         Log.w(TAG, "Could not restore previous call volume", error)
