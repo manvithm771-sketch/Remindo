@@ -2,8 +2,6 @@ package com.pixel.callreminderprototype
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.SystemClock
@@ -274,15 +272,8 @@ object KittenVoiceEngine {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
 
-        val speaker = context.getSystemService(AudioManager::class.java)
-            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        if (speaker != null) {
-            val routed = track.setPreferredDevice(speaker)
-            Log.i(TAG, "Requested explicit built-in speaker output for reminder audio; accepted=$routed")
-        } else {
-            Log.w(TAG, "No built-in speaker output device found for reminder audio")
-        }
+        // Leave communication-device routing to ReminderConnectionService/Telecom.
+        // A per-Track preferred speaker can override the active call route on some devices.
 
         activeTrack = track
         try {
