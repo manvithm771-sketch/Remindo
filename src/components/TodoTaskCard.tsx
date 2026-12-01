@@ -162,7 +162,7 @@ export function TodoTaskCard({
             : undefined
         }
         onPointerMove={
-          enableSwipe
+          enableSwipe && !isFutureTask
             ? (e) => {
                 if (!isSwiping || touchStartX === null) return;
                 setSwipeOffset(e.clientX - touchStartX);
