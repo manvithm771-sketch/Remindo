@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { UserAccount } from "../types/reminder";
 
+const REGISTRATION_ENDPOINT = "https://script.google.com/macros/s/AKfycbxSOQbmxVbQ7jn9YQ4eqiLFXB3bWyGKnA0WJRI_bcpw52sVUTAHqHyHl8BGtBOowgTm/exec";
+
 interface OnboardingAccountViewProps {
   onComplete: (account: Omit<UserAccount, "createdAt">) => void;
 }
@@ -22,7 +24,9 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
   const [city, setCity] = useState("");
   const [error, setError] = useState("");
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedName = firstName.trim();
     const trimmedPhone = phoneNumber.trim();
@@ -35,12 +39,33 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
     if (!trimmedCity) return setError("Please enter your city.");
 
     setError("");
-    onComplete({
-      firstName: trimmedName,
-      phoneNumber: trimmedPhone,
-      email: trimmedEmail,
-      city: trimmedCity,
-    });
+    setIsSubmitting(true);
+    try {
+      // Apps Script accepts this simple text/plain POST without a browser CORS preflight.
+      // Its response is opaque in no-cors mode, so successful delivery must be verified in the Sheet.
+      await fetch(REGISTRATION_ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
+          city: trimmedCity,
+        }),
+      });
+
+      onComplete({
+        firstName: trimmedName,
+        phoneNumber: trimmedPhone,
+        email: trimmedEmail,
+        city: trimmedCity,
+      });
+    } catch {
+      setError("Registration could not be sent. Check your internet connection and try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const fieldStyle = { left: "3.3%", width: "93.4%", height: "6.5%" };
@@ -94,6 +119,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           {renderField("64.1%", "Your City", "text", city, setCity, "address-level2")}
           <button
             type="submit"
+            disabled={isSubmitting}
             aria-label="Create account"
             className="absolute border-0 bg-transparent"
             style={{ left: "8.5%", top: "73.6%", width: "83%", height: "6.5%" }}
