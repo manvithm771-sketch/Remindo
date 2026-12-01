@@ -121,12 +121,14 @@ class ReminderConnectionService : ConnectionService() {
                     },
                     onError = { error ->
                         Log.e(TAG, "Male neural voice synthesis/playback failed; no system-voice fallback: $error")
+                        restoreCallVolume()
                     }
                 )
                 if (accepted) {
                     Log.i(TAG, "Started offline Kitten male neural English announcement; speaker=$sid")
                 } else {
                     Log.e(TAG, "Male neural voice engine rejected announcement; no system-voice fallback")
+                    restoreCallVolume()
                 }
             }
 
@@ -159,14 +161,16 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             private fun restoreCallVolume() {
-                val previous = previousAnnouncementVolume ?: return
-                try {
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
-                    Log.i(TAG, "Restored previous call volume")
-                } catch (error: Exception) {
-                    Log.w(TAG, "Could not restore previous accessibility speech volume", error)
-                } finally {
-                    previousAnnouncementVolume = null
+                val previous = previousAnnouncementVolume
+                if (previous != null) {
+                    try {
+                        audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+                        Log.i(TAG, "Restored previous call volume")
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not restore previous call volume", error)
+                    } finally {
+                        previousAnnouncementVolume = null
+                    }
                 }
                 val oldMode = previousAudioMode
                 if (oldMode != null) {
