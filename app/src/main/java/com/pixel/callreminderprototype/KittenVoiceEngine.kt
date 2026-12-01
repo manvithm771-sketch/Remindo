@@ -2,6 +2,8 @@ package com.pixel.callreminderprototype
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.SystemClock
@@ -226,7 +228,7 @@ object KittenVoiceEngine {
                     speed.coerceIn(0.8f, 1.2f)
                 )
                 if (requestIds.get() != requestId) return@execute
-                playAudio(audio.samples, audio.sampleRate, usage, requestId, onStart)
+                playAudio(context.applicationContext, audio.samples, audio.sampleRate, usage, requestId, onStart)
                 if (requestIds.get() == requestId) onComplete()
             } catch (error: Exception) {
                 Log.e(TAG, "Speech synthesis failed", error)
@@ -237,6 +239,7 @@ object KittenVoiceEngine {
     }
 
     private fun playAudio(
+        context: Context,
         samples: FloatArray,
         sampleRate: Int,
         usage: Int,
@@ -270,6 +273,16 @@ object KittenVoiceEngine {
             .setBufferSizeInBytes(maxOf(minBuffer, 32 * 1024))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+
+        val speaker = context.getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (speaker != null) {
+            val routed = track.setPreferredDevice(speaker)
+            Log.i(TAG, "Requested explicit built-in speaker output for reminder audio; accepted=$routed")
+        } else {
+            Log.w(TAG, "No built-in speaker output device found for reminder audio")
+        }
 
         activeTrack = track
         try {
