@@ -49,9 +49,7 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
       <main className="w-full max-w-md">
         <header className="mb-7 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#19191D] text-2xl font-bold text-[#FADFB6]">R</div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#77716A]">Remindo setup</p>
           <h1 className="mt-2 text-[27px] font-bold tracking-tight">Required permissions</h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#625D56]">Complete each step to unlock your Remindo dashboard.</p>
         </header>
         <div className="mb-5 flex items-center justify-between rounded-2xl bg-white/70 px-4 py-3">
           <span className="text-sm font-semibold">Setup progress</span>
@@ -69,9 +67,7 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
           <p className="mt-2 text-sm leading-6 text-[#625D56]">{step.description}</p>
           <div className="mt-4 rounded-2xl bg-[#F8F5F0] p-4"><p className="text-sm leading-6 text-[#514B44]">{step.detail}</p></div>
           <button type="button" onClick={act} className="mt-5 min-h-[52px] w-full rounded-full bg-[#19191D] px-5 py-3 text-sm font-bold text-white"> {step.action} </button>
-          <button type="button" onClick={onRefresh} className="mt-3 min-h-[44px] w-full rounded-full border border-[#D9D2C8] px-5 py-2 text-sm font-semibold text-[#49443E]">I've enabled it — check again</button>
         </section>
-        <p className="mt-5 text-center text-xs leading-5 text-[#77716A]">Your dashboard stays locked until all required access is enabled. If you turn access off later, Remindo will show this page again.</p>
       </main>
     </div>
   );
