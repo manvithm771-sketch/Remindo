@@ -4,6 +4,7 @@ interface BrushStrokeRowProps {
   subtitle?: string;
   showSerialNumber?: boolean;
   onClick?: () => void;
+  topRightLabel?: string;
 }
 
 export function BrushStrokeRow({
@@ -12,6 +13,7 @@ export function BrushStrokeRow({
   subtitle,
   showSerialNumber = true,
   onClick,
+  topRightLabel,
 }: BrushStrokeRowProps) {
   const assetIndex = (index % 8) + 1;
   const hasCircleImage = index < 8;
@@ -40,6 +42,7 @@ export function BrushStrokeRow({
         />
 
         <div className="relative z-10 flex w-full items-center justify-between gap-3">
+          {topRightLabel && <span className="absolute -top-2 right-0 rounded-full bg-[#F7E7C9] px-2 py-0.5 text-[11px] font-semibold text-[#6A4A2A]">{topRightLabel}</span>}
           <span className="text-[19px] font-medium leading-snug text-[#23211E]">
             {title}
           </span>
