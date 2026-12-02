@@ -129,6 +129,7 @@ export const ReminderStore = {
       enabled: item.enabled !== false,
       description: String(item.description ?? ""),
       completedOccurrenceAt: Number.isFinite(Number(item.completedOccurrenceAt)) && Number(item.completedOccurrenceAt) > 0 ? Number(item.completedOccurrenceAt) : undefined,
+      hiddenFromHome: Boolean(item.hiddenFromHome),
     }));
   },
 
