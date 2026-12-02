@@ -360,7 +360,9 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
         val savedName = prefs.getString("english_voice_name", null)
         val voices = orderedOfflineEnglishVoices(engine)
-        val selected = voices.firstOrNull { it.name == savedName } ?: voices.firstOrNull()
+        val selected = voices.firstOrNull { it.name == savedName && hasMaleVoiceHint(it.name) }
+            ?: voices.firstOrNull { hasMaleVoiceHint(it.name) }
+            ?: voices.firstOrNull()
         if (selected != null) {
             engine.setLanguage(selected.locale)
             engine.voice = selected
@@ -461,8 +463,8 @@ class MainActivity : Activity() {
         val voices = engine.voices
             ?.filter { it.locale.language == "en" }
             ?.sortedWith(
-                compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
-                    .thenByDescending { hasMaleVoiceHint(it.name) }
+                compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                    .thenByDescending { !it.isNetworkConnectionRequired }
                     .thenByDescending { it.quality }
                     .thenByDescending { it.locale.country == "IN" }
                     .thenBy { it.name }
@@ -475,7 +477,8 @@ class MainActivity : Activity() {
 
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
         val savedName = prefs.getString("english_voice_name", null)
-        var selectedIndex = voices.indexOfFirst { it.name == savedName }.let { if (it >= 0) it else 0 }
+        var selectedIndex = voices.indexOfFirst { it.name == savedName && hasMaleVoiceHint(it.name) }
+            .let { if (it >= 0) it else voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }.let { male -> if (male >= 0) male else 0 } }
         val labels = voices.map { voice ->
             val locale = voice.locale.getDisplayName(Locale.getDefault())
             val network = if (voice.isNetworkConnectionRequired) " · Online" else " · Offline"
