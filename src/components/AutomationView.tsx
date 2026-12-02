@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { MapPin, Settings } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { fetchWeatherSnapshot } from "../services/weather";
 
 interface AutomationViewProps {
   defaultCity?: string;
   onOpenSetup: (presetKind: "tablets" | "auto" | "hydration") => void;
   onOpenWeather: () => void;
-  onOpenSettings: () => void;
 }
 
 // 5x7 LED dot-matrix patterns matching the uploaded clock digits (including slashed 0)
@@ -208,33 +207,12 @@ function SoftPillClock({ date }: { date: Date }) {
   );
 }
 
-const PREF_PROFILE_NAME_KEY = "remindo_profile_name";
-
-function readSavedProfileName(): string {
-  try {
-    const saved = localStorage.getItem(PREF_PROFILE_NAME_KEY)?.trim();
-    return saved || "Manvith";
-  } catch {
-    return "Manvith";
-  }
-}
-
-function getTimeGreeting(date: Date): string {
-  const hour = date.getHours();
-  if (hour >= 5 && hour < 12) return "Good morning";
-  if (hour >= 12 && hour < 16) return "Good afternoon";
-  if (hour >= 16 && hour < 22) return "Good evening";
-  return "Good night";
-}
-
 export function AutomationView({
   defaultCity,
   onOpenSetup,
   onOpenWeather,
-  onOpenSettings,
 }: AutomationViewProps) {
   const [now, setNow] = useState(() => new Date());
-  const [savedName, setSavedName] = useState<string>(() => readSavedProfileName());
   const [weatherTemp, setWeatherTemp] = useState(28);
   const [weatherCond, setWeatherCond] = useState("Partly Cloudy");
   const [weatherCity, setWeatherCity] = useState(defaultCity?.trim() || "Bengaluru");
@@ -242,16 +220,6 @@ export function AutomationView({
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const syncName = () => setSavedName(readSavedProfileName());
-    window.addEventListener("storage", syncName);
-    window.addEventListener("remindo-profile-updated", syncName);
-    return () => {
-      window.removeEventListener("storage", syncName);
-      window.removeEventListener("remindo-profile-updated", syncName);
-    };
   }, []);
 
   useEffect(() => {
@@ -274,23 +242,6 @@ export function AutomationView({
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
       <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pt-5 pb-28">
-        <header className="flex items-start justify-between gap-3 px-0.5 pt-1">
-          <h1 className="font-serif-greeting text-[38px] font-bold leading-[1.06] tracking-[-0.01em] text-[#3B1A08]">
-            {getTimeGreeting(now)},
-            <br />
-            {savedName}
-          </h1>
-          <button
-            type="button"
-            aria-label="Open Settings"
-            title="Settings"
-            onClick={onOpenSettings}
-            className="mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)] transition-transform active:scale-95"
-          >
-            <Settings className="h-[21px] w-[21px]" strokeWidth={2} />
-          </button>
-        </header>
-
         {/* Dot-Matrix Digital Clock Card */}
         <section
           aria-label="Current time"
