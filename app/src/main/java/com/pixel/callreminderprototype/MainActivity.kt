@@ -566,6 +566,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestReminderCall(title: String, message: String): Boolean {
+        if (title.length > 120 || message.isBlank() || message.length > 4000) return false
         return try {
             val extras = Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title.ifBlank { "Reminder" })
@@ -583,6 +584,12 @@ class MainActivity : Activity() {
     }
 
     inner class RemindoBridge {
+        // The bridge is an input boundary between the bundled React UI and Android.
+        // Reject unexpectedly large payloads before parsing or writing them to disk.
+        private fun requirePayloadSize(raw: String, maxChars: Int) {
+            require(raw.length <= maxChars) { "Request is too large" }
+        }
+
         @JavascriptInterface
         fun getRequiredPermissionStatus(): String {
             val phoneStateGranted = android.os.Build.VERSION.SDK_INT < 23 ||
@@ -727,18 +734,29 @@ class MainActivity : Activity() {
         fun replaceReminders(raw: String): String {
             return try {
                 val old = ReminderStore.all(this@MainActivity)
+                requirePayloadSize(raw, 512 * 1024)
                 val parsed = JSONArray(raw)
+                require(parsed.length() <= 500) { "Too many reminders" }
                 val next = mutableListOf<ReminderItem>()
                 for (i in 0 until parsed.length()) {
                     val o = parsed.getJSONObject(i)
+                    val id = o.optString("id")
+                    val title = o.optString("title")
+                    val language = o.optString("language", "en")
+                    val repeat = o.optString("repeat", "None")
+                    val description = o.optString("description", "")
+                    require(id.isNotBlank() && id.length <= 128) { "Invalid reminder ID" }
+                    require(title.isNotBlank() && title.length <= 160) { "Invalid reminder title" }
+                    require(language.length <= 20 && repeat.length <= 32) { "Invalid reminder settings" }
+                    require(description.length <= 1000) { "Reminder description is too long" }
                     next.add(ReminderItem(
-                        id = o.optString("id"),
-                        title = o.optString("title"),
+                        id = id,
+                        title = title,
                         timeMillis = o.optLong("timeMillis"),
-                        language = o.optString("language", "en"),
-                        repeat = o.optString("repeat", "None"),
+                        language = language,
+                        repeat = repeat,
                         enabled = o.optBoolean("enabled", true),
-                        description = o.optString("description", "")
+                        description = description
                     ))
                 }
                 ReminderStore.saveAll(this@MainActivity, next)
@@ -767,12 +785,15 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun replaceTodos(raw: String): String {
             return try {
+                requirePayloadSize(raw, 512 * 1024)
                 val parsed = JSONArray(raw)
+                require(parsed.length() <= 1000) { "Too many tasks" }
                 val normalized = JSONArray()
                 for (i in 0 until parsed.length()) {
                     val item = parsed.getJSONObject(i)
                     val id = item.optString("id").trim()
                     val title = item.optString("title").trim()
+                    require(id.length <= 128 && title.length <= 500) { "Task fields are too long" }
                     if (id.isNotBlank() && title.isNotBlank()) {
                         normalized.put(JSONObject().apply {
                             put("id", id)
@@ -807,11 +828,21 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun replaceAutomations(raw: String): String {
             return try {
+                requirePayloadSize(raw, 512 * 1024)
                 val old = AutomationStore.all(this@MainActivity)
                 val parsed = JSONArray(raw)
+                require(parsed.length() <= 250) { "Too many automations" }
                 val next = mutableListOf<AutomationItem>()
                 for (i in 0 until parsed.length()) {
                     val o = parsed.getJSONObject(i)
+                    require(o.optString("id").isNotBlank() && o.optString("id").length <= 128) { "Invalid automation ID" }
+                    require(o.optString("title").length <= 160) { "Automation title is too long" }
+                    require(o.optString("city").length <= 120) { "City name is too long" }
+                    require(o.optString("subtitle", "").length <= 500) { "Automation subtitle is too long" }
+                    require(o.optString("mealTiming", "").length <= 40) { "Meal timing is too long" }
+                    require(o.optString("type", AutomationStore.TYPE_REMINDER).length <= 40) { "Invalid automation type" }
+                    require(o.optString("category", "auto").length <= 40) { "Invalid automation category" }
+                    require(o.optString("language", "en").length <= 20) { "Invalid automation language" }
                     val days = mutableListOf<Int>()
                     val dayArray = o.optJSONArray("days")
                     if (dayArray != null) for (j in 0 until dayArray.length()) {
@@ -851,12 +882,15 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveWeatherSettings(raw: String): String {
             return try {
+                requirePayloadSize(raw, 8 * 1024)
                 val o = JSONObject(raw)
                 val city = o.optString("city", "").trim()
+                val language = o.optString("language", "en")
+                require(city.length <= 120 && language.length <= 20) { "Invalid weather settings" }
                 val enabled = o.optBoolean("enabled", false)
                 val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
                 prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, city)
-                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, o.optString("language", "en"))
+                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, language)
                     .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, enabled).apply()
                 if (enabled && city.isNotBlank()) WeatherAlarmReceiver.scheduleNext(this@MainActivity)
                 else WeatherAlarmReceiver.cancelScheduled(this@MainActivity)
@@ -898,10 +932,14 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveVoiceSettings(raw: String): String {
             return try {
+                requirePayloadSize(raw, 8 * 1024)
                 val o = JSONObject(raw)
+                val voiceName = if (o.isNull("voiceName")) null else o.optString("voiceName")
+                val voiceLabel = o.optString("voiceLabel", "Automatic device voice")
+                require((voiceName?.length ?: 0) <= 200 && voiceLabel.length <= 240) { "Voice settings are too long" }
                 getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit()
-                    .putString("english_voice_name", if (o.isNull("voiceName")) null else o.optString("voiceName"))
-                    .putString("english_voice_label", o.optString("voiceLabel", "Automatic device voice"))
+                    .putString("english_voice_name", voiceName)
+                    .putString("english_voice_label", voiceLabel)
                     .apply()
                 getVoiceSettings()
             } catch (error: Exception) {
@@ -942,7 +980,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun testWeatherCall(city: String): Boolean {
             val trimmed = city.trim()
-            if (trimmed.isBlank()) return false
+            if (trimmed.isBlank() || trimmed.length > 120) return false
             WeatherAlarmReceiver.fetchAndCall(this@MainActivity, trimmed, "en")
             return true
         }
@@ -1001,12 +1039,16 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveUserAccount(raw: String): String {
             return try {
+                requirePayloadSize(raw, 16 * 1024)
                 val o = JSONObject(raw)
                 val firstName = o.optString("firstName", "").trim()
                 val phoneNumber = o.optString("phoneNumber", "").trim()
                 val email = o.optString("email", "").trim().lowercase(Locale.ROOT)
                 val city = o.optString("city", "").trim()
-                require(firstName.isNotBlank() && phoneNumber.isNotBlank() && email.isNotBlank() && city.isNotBlank()) {
+                require(firstName.isNotBlank() && firstName.length <= 100 &&
+                    phoneNumber.matches(Regex("^[0-9]{10}$")) &&
+                    email.length <= 254 && email.contains("@") &&
+                    city.isNotBlank() && city.length <= 120) {
                     "Name, phone number, email and city are required"
                 }
                 val createdAt = o.optLong("createdAt", System.currentTimeMillis())
