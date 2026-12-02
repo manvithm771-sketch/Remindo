@@ -280,9 +280,11 @@ class MainActivity : Activity() {
                             val addresses = Geocoder(this@MainActivity, Locale.getDefault())
                                 .getFromLocation(location.latitude, location.longitude, 1)
                             val address = addresses?.firstOrNull()
-                            val city = address?.locality
+                            // Prefer the district (subAdminArea) so the City box
+                            // is populated with the detected district name.
+                            val city = address?.subAdminArea
+                                ?: address?.locality
                                 ?: address?.subLocality
-                                ?: address?.subAdminArea
                                 ?: address?.adminArea
                             runOnUiThread {
                                 if (!city.isNullOrBlank()) dispatchDetectedCity(city)
