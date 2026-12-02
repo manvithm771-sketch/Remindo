@@ -27,24 +27,13 @@ export function TodoListView({
   const [quoteIndex, setQuoteIndex] = useState<number>(() =>
     pickNextQuoteIndex()
   );
-  const [swipeFeedback, setSwipeFeedback] = useState<"Completed" | "Missed" | null>(null);
-
-  const handleCompleteTodo = (id: string) => {
-    onCompleteTodo(id);
-    setSwipeFeedback("Completed");
-  };
-
-  const handleMarkMissed = (id: string) => {
-    onMarkMissed(id);
-    setSwipeFeedback("Missed");
-  };
 
   const currentQuote =
     MOTIVATION_QUOTES[quoteIndex % MOTIVATION_QUOTES.length];
 
   // Keep overdue tasks visible so users can still record their outcome.
   // Future tasks remain visible but their cards disable completion gestures.
-  const activeTodos = todos.filter((item) => !item.completed);
+  const activeTodos = todos.filter((item) => !item.completed && !item.missed);
 
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
@@ -145,27 +134,15 @@ export function TodoListView({
                   item={item}
                   index={index}
                   enableSwipe
-                  onCompleteTodo={handleCompleteTodo}
-                  onMarkMissed={handleMarkMissed}
+                  onCompleteTodo={onCompleteTodo}
+                  onMarkMissed={onMarkMissed}
                 />
               ))}
             </ul>
           )}
         </main>
 
-        {swipeFeedback && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`mt-6 rounded-2xl border-2 px-5 py-4 text-center text-xl font-extrabold shadow-sm ${
-              swipeFeedback === "Completed"
-                ? "border-[#15803D] bg-[#DCFCE7] text-[#166534]"
-                : "border-[#B91C1C] bg-[#FEE2E2] text-[#991B1B]"
-            }`}
-          >
-            {swipeFeedback}
-          </div>
-        )}
+
       </div>
     </div>
   );
