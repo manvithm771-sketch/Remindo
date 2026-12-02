@@ -9,6 +9,7 @@ export interface ReminderItem {
   repeat: RepeatMode;
   enabled: boolean;
   description: string;
+  completedOccurrenceAt?: number;
 }
 
 export type AutomationType = "REMINDER" | "WEATHER";
@@ -83,6 +84,7 @@ export interface IncomingCallPayload {
   id: string;
   title: string;
   spokenMessage: string;
+  occurrenceTimeMillis?: number;
 }
 
 export interface UserAccount {
