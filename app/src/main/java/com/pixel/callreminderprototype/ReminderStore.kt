@@ -34,6 +34,9 @@ object ReminderStore {
             check(legacyPrefs.edit().remove(KEY_ITEMS).commit()) { "Could not clear legacy reminder preferences" }
         }
         val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).commit()) {
+            "Could not clear legacy reminder preferences"
+        }
         val result = mutableListOf<ReminderItem>()
         try {
             val array = JSONArray(raw)
