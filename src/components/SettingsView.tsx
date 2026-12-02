@@ -137,15 +137,15 @@ function SettingsNavRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[102px] w-full items-center justify-between gap-5 px-7 py-3 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white"
+      className="flex min-h-[78px] w-full items-center justify-between gap-4 px-6 py-2 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white"
     >
       <span className="flex min-w-0 items-center gap-3.5">
         <span className="shrink-0 text-white/45">{icon}</span>
-        <span className="truncate text-[21px] font-normal text-white/90">
+        <span className="truncate text-[19px] font-normal text-white/90">
           {label}
         </span>
       </span>
-      <ChevronRight className="h-6 w-6 shrink-0 text-white/45" />
+      <ChevronRight className="h-[22px] w-[22px] shrink-0 text-white/45" />
     </button>
   );
 }
@@ -634,21 +634,21 @@ export function SettingsView({
           <p className="mt-1 max-w-full truncate text-[19px] text-white/45">{profileHandle}</p>
         </section>
 
-        <section aria-label="Settings options" className="overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#222226]/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.07),0_12px_35px_rgba(0,0,0,0.28)]">
+        <section aria-label="Settings options" className="overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#222226]/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.07),0_12px_35px_rgba(0,0,0,0.28)]">
           <SettingsNavRow
-            icon={<Mic className="h-[25px] w-[25px]" />}
+            icon={<Mic className="h-[22px] w-[22px]" />}
             label="Voice"
             onClick={() => onToast("Voice settings are coming soon.")}
           />
           <div className="h-px bg-white/[0.07]" />
           <SettingsNavRow
-            icon={<HelpCircle className="h-[25px] w-[25px]" />}
+            icon={<HelpCircle className="h-[22px] w-[22px]" />}
             label="FAQ"
             onClick={() => onNavigate({ kind: "about" })}
           />
           <div className="h-px bg-white/[0.07]" />
           <SettingsNavRow
-            icon={<Info className="h-[25px] w-[25px]" />}
+            icon={<Info className="h-[22px] w-[22px]" />}
             label="User policy"
             onClick={() => onNavigate({ kind: "privacy" })}
           />
