@@ -16,7 +16,8 @@ data class ReminderItem(
     val repeat: String,
     val enabled: Boolean = true,
     val description: String = "",
-    val completedOccurrenceAt: Long? = null
+    val completedOccurrenceAt: Long? = null,
+    val hiddenFromHome: Boolean = false
 )
 
 object ReminderStore {
@@ -44,7 +45,8 @@ object ReminderStore {
                     o.optString("repeat", "None"),
                     o.optBoolean("enabled", true),
                     o.optString("description", ""),
-                    if (o.has("completedOccurrenceAt") && !o.isNull("completedOccurrenceAt")) o.optLong("completedOccurrenceAt") else null
+                    if (o.has("completedOccurrenceAt") && !o.isNull("completedOccurrenceAt")) o.optLong("completedOccurrenceAt") else null,
+                    o.optBoolean("hiddenFromHome", false)
                 ))
             }
         } catch (_: Exception) { }
@@ -63,6 +65,7 @@ object ReminderStore {
                 put("enabled", item.enabled)
                 put("description", item.description)
                 if (item.completedOccurrenceAt != null) put("completedOccurrenceAt", item.completedOccurrenceAt)
+                put("hiddenFromHome", item.hiddenFromHome)
             })
         }
         DurableJsonStore.write(context, DATA_FILE, array.toString())
@@ -83,6 +86,14 @@ object ReminderStore {
         items[index] = items[index].copy(completedOccurrenceAt = occurrenceTimeMillis)
         saveAll(context, items)
         android.util.Log.i("ReminderStore", "Marked reminder occurrence completed id=$id")
+    }
+
+    fun hideFromHome(context: Context, id: String) {
+        val items = all(context)
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        items[index] = items[index].copy(hiddenFromHome = true)
+        saveAll(context, items)
     }
 
     fun delete(context: Context, id: String) {
