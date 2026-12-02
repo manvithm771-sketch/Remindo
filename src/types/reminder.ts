@@ -49,25 +49,11 @@ export interface TodoItem {
   dueAt?: number;
 }
 
-export type CallHistorySource = "reminder" | "automation" | "weather" | "test";
-
-export type CallHistoryStatus = "ringing" | "answered" | "declined";
-
-export interface CallHistoryItem {
-  id: string;
-  title: string;
-  message: string;
-  source: CallHistorySource;
-  status: CallHistoryStatus;
-  calledAt: number;
-  durationSeconds?: number;
-}
 
 export type TabId = "reminder" | "automation" | "todo";
 
 export type ActiveScreen =
   | { kind: "home" }
-  | { kind: "call-history" }
   | { kind: "reminders-calendar" }
   | { kind: "settings" }
   | { kind: "general-settings" }
@@ -95,10 +81,8 @@ export type ActiveScreen =
 
 export interface IncomingCallPayload {
   id: string;
-  historyId?: string;
   title: string;
   spokenMessage: string;
-  source: CallHistorySource;
 }
 
 export interface UserAccount {

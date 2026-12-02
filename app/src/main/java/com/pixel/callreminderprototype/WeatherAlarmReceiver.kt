@@ -62,16 +62,8 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
 
         fun fetchAndCall(context: Context, city: String, language: String, pendingResult: PendingResult? = null) {
             Thread {
-                var historyId = ""
                 try {
                     val report = buildReport(city)
-                    historyId = CallHistoryStore.recordCall(
-                        context = context,
-                        title = "Weather",
-                        message = report,
-                        source = "weather",
-                        status = "ringing"
-                    )
                     val handle = PhoneAccountHandle(
                         ComponentName(context, ReminderConnectionService::class.java),
                         "call_reminder_managed_account"
@@ -81,21 +73,17 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
                         putString(ReminderConnectionService.EXTRA_CALLER_NAME, "Weather")
                         putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
                         putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, report)
-                        putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
                     }
                     ReminderNotification.show(
                         context,
                         "Weather update",
                         "Your weather update is ready. Answer the reminder call to hear it.",
-                        "weather:$historyId"
+                        "weather:${System.currentTimeMillis()}"
                     )
                     context.getSystemService(TelecomManager::class.java)
                         .addNewIncomingCall(handle, extras)
                     Log.i(TAG, "Weather reminder call requested for $city")
                 } catch (error: Exception) {
-                    if (historyId.isNotBlank()) {
-                        CallHistoryStore.updateStatus(context, historyId, "declined")
-                    }
                     Log.e(TAG, "Could not fetch or deliver weather for $city", error)
                 } finally {
                     pendingResult?.finish()

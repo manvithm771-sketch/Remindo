@@ -1,8 +1,5 @@
 import type {
   AutomationItem,
-  CallHistoryItem,
-  CallHistorySource,
-  CallHistoryStatus,
   ReminderItem,
   RepeatMode,
   TodoItem,
@@ -14,7 +11,6 @@ import type {
 const REMINDERS_KEY = "pixel_call_reminders_items";
 const AUTOMATIONS_KEY = "pixel_daily_automations_items";
 const TODOS_KEY = "pixel_call_todo_items";
-const CALL_HISTORY_KEY = "pixel_call_reminder_history";
 const WEATHER_KEY = "call_reminder_weather_prefs";
 const VOICE_KEY = "call_reminder_voice_settings";
 const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
@@ -30,8 +26,6 @@ declare global {
       replaceReminders(raw: string): string;
       getTodos(): string;
       replaceTodos(raw: string): string;
-      getCallHistory(): string;
-      replaceCallHistory(raw: string): string;
       getAutomations(): string;
       replaceAutomations(raw: string): string;
       getWeatherSettings(): string;
@@ -488,126 +482,6 @@ export const TodoStore = {
     );
     this.saveAll(next);
     return next;
-  },
-};
-
-const MAX_CALL_HISTORY = 200;
-
-function normalizeSource(value: unknown): CallHistorySource {
-  if (
-    value === "reminder" ||
-    value === "automation" ||
-    value === "weather" ||
-    value === "test"
-  ) {
-    return value;
-  }
-  return "reminder";
-}
-
-function normalizeStatus(value: unknown): CallHistoryStatus {
-  if (value === "answered" || value === "declined" || value === "ringing") {
-    return value;
-  }
-  return "ringing";
-}
-
-export const CallHistoryStore = {
-  all(): CallHistoryItem[] {
-    let items: CallHistoryItem[];
-    if (isNativeAndroid()) {
-      items = nativeJson<CallHistoryItem[]>(() => window.RemindoNative!.getCallHistory(), []);
-      // Preserve entries created by the earlier browser-only implementation.
-      if (items.length === 0) {
-        const legacy = safeParse<CallHistoryItem[]>(localStorage.getItem(CALL_HISTORY_KEY), []);
-        if (legacy.length > 0) {
-          const saved = window.RemindoNative!.replaceCallHistory(JSON.stringify(legacy));
-          items = nativeJson<CallHistoryItem[]>(() => saved, legacy);
-        }
-      }
-      localStorage.removeItem(CALL_HISTORY_KEY);
-    } else {
-      items = safeParse<CallHistoryItem[]>(localStorage.getItem(CALL_HISTORY_KEY), []);
-    }
-    if (!Array.isArray(items)) return [];
-    return items
-      .map((item) => ({
-        id: String(item.id ?? ""),
-        title: String(item.title ?? "Reminder"),
-        message: String(item.message ?? ""),
-        source: normalizeSource(item.source),
-        status: normalizeStatus(item.status),
-        calledAt: Number(item.calledAt ?? Date.now()),
-        durationSeconds:
-          typeof item.durationSeconds === "number" &&
-          Number.isFinite(item.durationSeconds)
-            ? Math.max(0, Math.floor(item.durationSeconds))
-            : undefined,
-      }))
-      .sort((a, b) => b.calledAt - a.calledAt);
-  },
-
-  saveAll(items: CallHistoryItem[]): void {
-    const serialized = JSON.stringify(items.slice(0, MAX_CALL_HISTORY));
-    if (isNativeAndroid()) {
-      const saved = window.RemindoNative!.replaceCallHistory(serialized);
-      if (saved.startsWith('{"error"')) throw new Error("Unable to save call history on this device.");
-    } else {
-      localStorage.setItem(CALL_HISTORY_KEY, serialized);
-    }
-  },
-
-  add(entry: Omit<CallHistoryItem, "id" | "calledAt"> & { id?: string; calledAt?: number }): {
-    items: CallHistoryItem[];
-    created: CallHistoryItem;
-  } {
-    const id =
-      entry.id ||
-      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-    const created: CallHistoryItem = {
-      id,
-      title: entry.title.trim() || "Reminder",
-      message: entry.message.trim(),
-      source: entry.source,
-      status: entry.status,
-      calledAt: entry.calledAt ?? Date.now(),
-      durationSeconds: entry.durationSeconds,
-    };
-    const next = [created, ...this.all()].slice(0, MAX_CALL_HISTORY);
-    this.saveAll(next);
-    return { items: next, created };
-  },
-
-  updateStatus(
-    id: string,
-    status: CallHistoryStatus,
-    durationSeconds?: number
-  ): CallHistoryItem[] {
-    const next = this.all().map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            status,
-            durationSeconds:
-              durationSeconds !== undefined ? durationSeconds : item.durationSeconds,
-          }
-        : item
-    );
-    this.saveAll(next);
-    return next;
-  },
-
-  delete(id: string): CallHistoryItem[] {
-    const next = this.all().filter((item) => item.id !== id);
-    this.saveAll(next);
-    return next;
-  },
-
-  clear(): CallHistoryItem[] {
-    this.saveAll([]);
-    return [];
   },
 };
 

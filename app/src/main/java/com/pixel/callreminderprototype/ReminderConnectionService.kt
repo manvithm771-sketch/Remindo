@@ -25,7 +25,6 @@ class ReminderConnectionService : ConnectionService() {
         const val EXTRA_CALLER_NAME = "extra_caller_name"
         const val EXTRA_SPEECH_LANGUAGE = "extra_speech_language"
         const val EXTRA_SPOKEN_MESSAGE = "extra_spoken_message"
-        const val EXTRA_HISTORY_ID = "extra_history_id"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
         private const val TAG = "ReminderTelecomTest"
     }
@@ -43,7 +42,6 @@ class ReminderConnectionService : ConnectionService() {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
         val callerName = request.extras?.getString(EXTRA_CALLER_NAME)?.trim().orEmpty().ifBlank { title }
         val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
-        val historyId = request.extras?.getString(EXTRA_HISTORY_ID).orEmpty()
         val oneTimeReminderId = request.extras?.getString(EXTRA_REMINDER_ID).orEmpty()
         Log.i(TAG, "Local reminder alert created; titleLength=${title.length}")
 
@@ -69,7 +67,6 @@ class ReminderConnectionService : ConnectionService() {
                 answerHandled = true
                 answeredAtMs = System.currentTimeMillis()
                 Log.i(TAG, "Reminder answered; scheduling Android TextToSpeech announcement")
-                CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "answered")
                 setActive()
                 mainHandler.postDelayed({ speakReminderWithAndroidTts() }, 1_000L)
             }
@@ -246,7 +243,6 @@ class ReminderConnectionService : ConnectionService() {
 
             override fun onReject() {
                 if (answeredAtMs == 0L) {
-                    CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "declined")
                     deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
@@ -256,10 +252,6 @@ class ReminderConnectionService : ConnectionService() {
 
             override fun onDisconnect() {
                 if (answeredAtMs > 0L) {
-                    val durationSec = ((System.currentTimeMillis() - answeredAtMs) / 1000L)
-                        .toInt()
-                        .coerceAtLeast(1)
-                    CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "answered", durationSec)
                     deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
@@ -269,12 +261,7 @@ class ReminderConnectionService : ConnectionService() {
 
             override fun onAbort() {
                 if (answeredAtMs == 0L) {
-                    CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "declined")
                 } else {
-                    val durationSec = ((System.currentTimeMillis() - answeredAtMs) / 1000L)
-                        .toInt()
-                        .coerceAtLeast(1)
-                    CallHistoryStore.updateStatus(this@ReminderConnectionService, historyId, "answered", durationSec)
                     deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
