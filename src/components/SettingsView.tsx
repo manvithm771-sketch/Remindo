@@ -141,15 +141,15 @@ function SettingsNavRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#BAFB1D]"
+      className="flex min-h-[102px] w-full items-center justify-between gap-5 px-7 py-3 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white"
     >
       <span className="flex min-w-0 items-center gap-3.5">
-        <span className="shrink-0 text-[#94949B]">{icon}</span>
-        <span className="truncate text-[14.5px] font-normal text-[#F2F2F5]">
+        <span className="shrink-0 text-white/45">{icon}</span>
+        <span className="truncate text-[21px] font-normal text-white/90">
           {label}
         </span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#8E8E93]" />
+      <ChevronRight className="h-6 w-6 shrink-0 text-white/45" />
     </button>
   );
 }
