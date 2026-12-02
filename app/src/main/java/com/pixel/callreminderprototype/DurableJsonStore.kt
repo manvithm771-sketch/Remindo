@@ -73,7 +73,7 @@ object DurableJsonStore {
                 "Unrecognized local $name data format; original file was preserved"
             }
             if (first == '{') JSONObject(legacy) else if (first == '[') JSONArray(legacy)
-            writeLocked(file, legacy, name)
+            writeLocked(context, file, legacy, name)
             legacy
         }
     }
@@ -92,12 +92,12 @@ object DurableJsonStore {
             // authentication tag fails. This prevents accidental data destruction.
             if (existing.startsWith(MAGIC)) decrypt(existing, name)
         }
-        writeLocked(file, value, name)
+        writeLocked(context, file, value, name)
     }
 
-    private fun writeLocked(file: AtomicFile, value: String, name: String) {
+    private fun writeLocked(context: Context, file: AtomicFile, value: String, name: String) {
         val plaintext = value.toByteArray(StandardCharsets.UTF_8)
-        val encrypted = encrypt(plaintext, name)
+        val encrypted = encrypt(context, plaintext, name)
         var output: java.io.FileOutputStream? = null
         try {
             output = file.startWrite()
@@ -111,9 +111,9 @@ object DurableJsonStore {
         }
     }
 
-    private fun encrypt(plaintext: ByteArray, name: String): ByteArray {
+    private fun encrypt(context: Context, plaintext: ByteArray, name: String): ByteArray {
         val cipher = Cipher.getInstance(GCM_TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(context))
         cipher.updateAAD(name.toByteArray(StandardCharsets.UTF_8))
         val iv = cipher.iv
         require(iv.size == IV_LENGTH_BYTES) { "Unexpected AES-GCM IV length" }
@@ -166,10 +166,25 @@ object DurableJsonStore {
             ?: throw IllegalStateException("The local encryption key is unavailable")
     }
 
-    private fun getOrCreateKey(): SecretKey {
+    private fun getOrCreateKey(context: Context): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
         if (existing != null) return existing
+
+        // Do not mint a replacement key if encrypted documents already exist:
+        // doing so would permanently orphan every document encrypted by the old key.
+        val dataDirectory = File(context.applicationContext.filesDir, "remindo-data")
+        val encryptedDocumentExists = dataDirectory.listFiles()?.any { candidate ->
+            candidate.isFile && candidate.name.endsWith(".json") &&
+                candidate.inputStream().use { input ->
+                    val header = ByteArray(MAGIC.size)
+                    val count = input.read(header)
+                    count == MAGIC.size && header.contentEquals(MAGIC)
+                }
+        } == true
+        check(!encryptedDocumentExists) {
+            "Remindo's local encryption key is missing; refusing to replace it because encrypted user data exists"
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
