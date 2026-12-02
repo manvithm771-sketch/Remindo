@@ -527,6 +527,22 @@ export function App() {
       {activeCall && (
         <IncomingCallOverlay
           call={activeCall}
+          onAnswered={() => {
+            if (reminders.some((item) => item.id === activeCall.id)) {
+              setReminders(ReminderStore.markOccurrenceCompleted(
+                activeCall.id,
+                activeCall.occurrenceTimeMillis ?? Date.now()
+              ));
+            }
+          }}
+          onEnded={() => {
+            if (reminders.some((item) => item.id === activeCall.id)) {
+              setReminders(ReminderStore.markOccurrenceCompleted(
+                activeCall.id,
+                activeCall.occurrenceTimeMillis ?? Date.now()
+              ));
+            }
+          }}
           onClose={() => setActiveCall(null)}
         />
       )}
