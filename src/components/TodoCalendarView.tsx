@@ -52,7 +52,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
   ).getTime();
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#080809] text-white" style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(105,106,111,0.38) 0%, rgba(39,40,44,0.22) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#080809] text-white" style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(205,207,212,0.20) 0%, rgba(115,117,123,0.25) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}>
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-6 pb-1 md:pl-2 md:pr-8">
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -72,7 +72,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-0 pb-10 md:px-8">
-        <section aria-label="Calendar" className="relative isolate overflow-hidden rounded-[30px] border border-white/15 px-3 pt-4 pb-5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.16),0_18px_55px_rgba(0,0,0,0.55)]" style={{ backgroundImage: "radial-gradient(ellipse at 48% 0%, rgba(190,191,194,0.34) 0%, rgba(91,92,96,0.22) 26%, rgba(24,25,28,0.92) 62%, rgba(67,68,72,0.68) 100%), linear-gradient(135deg, #343539 0%, #09090a 48%, #292a2e 100%)" }}>
+        <section aria-label="Calendar" className="relative isolate overflow-hidden rounded-[30px] border border-white/15 px-3 pt-4 pb-5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.16),0_18px_55px_rgba(0,0,0,0.55)]" style={{ backgroundImage: "radial-gradient(ellipse at 48% 0%, rgba(220,222,226,0.42) 0%, rgba(125,127,132,0.28) 26%, rgba(24,25,28,0.92) 62%, rgba(82,84,90,0.76) 100%), linear-gradient(135deg, #343539 0%, #09090a 48%, #292a2e 100%)" }}>
           <div className="flex items-center justify-center gap-1 pb-3">
             <button
               type="button"
