@@ -719,6 +719,7 @@ class MainActivity : Activity() {
                     put("id", item.id); put("title", item.title); put("timeMillis", item.timeMillis)
                     put("language", item.language); put("repeat", item.repeat); put("enabled", item.enabled)
                     put("description", item.description)
+                    if (item.completedOccurrenceAt != null) put("completedOccurrenceAt", item.completedOccurrenceAt)
                 })
             }
         }.toString()
@@ -738,7 +739,8 @@ class MainActivity : Activity() {
                         language = o.optString("language", "en"),
                         repeat = o.optString("repeat", "None"),
                         enabled = o.optBoolean("enabled", true),
-                        description = o.optString("description", "")
+                        description = o.optString("description", ""),
+                        completedOccurrenceAt = if (o.has("completedOccurrenceAt") && !o.isNull("completedOccurrenceAt")) o.optLong("completedOccurrenceAt") else null
                     ))
                 }
                 ReminderStore.saveAll(this@MainActivity, next)
