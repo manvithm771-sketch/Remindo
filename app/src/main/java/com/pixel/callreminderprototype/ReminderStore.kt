@@ -25,9 +25,13 @@ object ReminderStore {
 
     fun all(context: Context): MutableList<ReminderItem> {
         if (!DurableJsonStore.exists(context, DATA_FILE)) {
-            val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_ITEMS, "[]") ?: "[]"
-            if (legacy != "[]") DurableJsonStore.write(context, DATA_FILE, legacy)
+            val legacyPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val legacy = legacyPrefs.getString(KEY_ITEMS, "[]") ?: "[]"
+            DurableJsonStore.write(context, DATA_FILE, legacy)
+            check(DurableJsonStore.read(context, DATA_FILE, "[]") == legacy) {
+                "Reminder migration verification failed"
+            }
+            legacyPrefs.edit().remove(KEY_ITEMS).commit()
         }
         val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
         val result = mutableListOf<ReminderItem>()
