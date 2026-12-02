@@ -1,0 +1,25 @@
+# Node / frontend
+node_modules/
+dist/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Android / Gradle generated files
+.gradle/
+**/.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+
+# Generated web bundle packaged into the Android APK
+/app/src/main/assets/www/
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
