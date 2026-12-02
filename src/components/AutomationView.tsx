@@ -285,7 +285,7 @@ export function AutomationView({
             aria-label="Open Settings"
             title="Settings"
             onClick={onOpenSettings}
-            className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)] transition-transform active:scale-95"
+            className="mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)] transition-transform active:scale-95"
           >
             <Settings className="h-[21px] w-[21px]" strokeWidth={2} />
           </button>
