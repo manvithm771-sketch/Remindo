@@ -487,6 +487,7 @@ export const TodoStore = {
 
 export const UserAccountStore = {
   get(): UserAccount | null {
+    const nativeAndroid = isNativeAndroid();
     const rawNative =
       typeof window !== "undefined" && window.RemindoNative?.getUserAccount
         ? nativeJson<Partial<UserAccount> | null>(
@@ -494,9 +495,14 @@ export const UserAccountStore = {
             null
           )
         : null;
-    // On Android, native installation storage is authoritative. Never let a
-    // stale WebView localStorage record bypass first-launch account setup.
-    const parsed = isNativeAndroid()
+    // Android's encrypted native account is authoritative. Remove older
+    // WebView copies of personal details so they are not retained in DOM storage.
+    if (nativeAndroid && typeof localStorage !== "undefined") {
+      localStorage.removeItem(USER_ACCOUNT_KEY);
+      localStorage.removeItem(PROFILE_NAME_KEY);
+      localStorage.removeItem(PROFILE_HANDLE_KEY);
+    }
+    const parsed = nativeAndroid
       ? rawNative
       : safeParse<Partial<UserAccount> | null>(
           typeof localStorage !== "undefined"
@@ -527,12 +533,13 @@ export const UserAccountStore = {
   },
 
   save(account: Omit<UserAccount, "createdAt">): UserAccount {
+    const existing = this.get();
     const record: UserAccount = {
       firstName: account.firstName.trim(),
       phoneNumber: account.phoneNumber.trim(),
       email: account.email.trim().toLowerCase(),
       city: account.city.trim(),
-      createdAt: Date.now(),
+      createdAt: existing?.createdAt ?? Date.now(),
     };
     const serialized = JSON.stringify(record);
     if (isNativeAndroid()) {
@@ -556,15 +563,22 @@ export const UserAccountStore = {
       localStorage.setItem(USER_ACCOUNT_KEY, serialized);
     }
     try {
-      if (!localStorage.getItem(PROFILE_NAME_KEY)) {
-        localStorage.setItem(PROFILE_NAME_KEY, record.firstName);
-      }
-      if (!localStorage.getItem(PROFILE_HANDLE_KEY)) {
-        localStorage.setItem(PROFILE_HANDLE_KEY, record.email);
+      if (isNativeAndroid()) {
+        // Do not duplicate account PII in WebView DOM storage.
+        localStorage.removeItem(USER_ACCOUNT_KEY);
+        localStorage.removeItem(PROFILE_NAME_KEY);
+        localStorage.removeItem(PROFILE_HANDLE_KEY);
+      } else {
+        if (!localStorage.getItem(PROFILE_NAME_KEY)) {
+          localStorage.setItem(PROFILE_NAME_KEY, record.firstName);
+        }
+        if (!localStorage.getItem(PROFILE_HANDLE_KEY)) {
+          localStorage.setItem(PROFILE_HANDLE_KEY, record.email);
+        }
       }
       window.dispatchEvent(new Event("remindo-profile-updated"));
     } catch {
-      // Profile display cache is optional; the native account record is authoritative.
+      // Display cache is optional; native encrypted account storage is authoritative.
     }
     return record;
   },
