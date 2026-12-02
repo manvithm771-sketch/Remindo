@@ -1018,6 +1018,11 @@ class MainActivity : Activity() {
             }
 
             val raw = DurableJsonStore.read(this@MainActivity, "user-account", "")
+            if (raw.isNotBlank()) {
+                check(getSharedPreferences("call_reminder_user_account", MODE_PRIVATE).edit().clear().commit()) {
+                    "Could not clear legacy account preferences"
+                }
+            }
             if (raw.isBlank()) return ""
             return try {
                 val account = JSONObject(raw)
