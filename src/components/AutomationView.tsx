@@ -6,6 +6,7 @@ interface AutomationViewProps {
   defaultCity?: string;
   onOpenSetup: (presetKind: "tablets" | "auto" | "hydration") => void;
   onOpenWeather: () => void;
+  onOpenSettings: () => void;
 }
 
 // 5x7 LED dot-matrix patterns matching the uploaded clock digits (including slashed 0)
@@ -230,6 +231,7 @@ export function AutomationView({
   defaultCity,
   onOpenSetup,
   onOpenWeather,
+  onOpenSettings,
 }: AutomationViewProps) {
   const [now, setNow] = useState(() => new Date());
   const [savedName, setSavedName] = useState<string>(() => readSavedProfileName());
@@ -278,13 +280,15 @@ export function AutomationView({
             <br />
             {savedName}
           </h1>
-          <div
-            aria-label="Settings"
+          <button
+            type="button"
+            aria-label="Open Settings"
             title="Settings"
-            className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)]"
+            onClick={onOpenSettings}
+            className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)] transition-transform active:scale-95"
           >
             <Settings className="h-[21px] w-[21px]" strokeWidth={2} />
-          </div>
+          </button>
         </header>
 
         {/* Dot-Matrix Digital Clock Card */}
