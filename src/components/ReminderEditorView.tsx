@@ -138,9 +138,9 @@ export function ReminderEditorView({
     const now = new Date();
     const minimum = new Date(now);
     minimum.setSeconds(0, 0);
-    minimum.setMinutes(minimum.getMinutes() + 2);
+    minimum.setMinutes(minimum.getMinutes() + 1);
     if (scheduled.getTime() < minimum.getTime()) {
-      onToast("Choose a time at least 2 minutes from now.");
+      onToast("Choose a time in the next minute or later.");
       return null;
     }
     return { trimmedTitle, trimmedDescription };
