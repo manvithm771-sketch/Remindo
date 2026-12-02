@@ -677,15 +677,14 @@ class MainActivity : Activity() {
         fun requestCityLocation(): Boolean {
             runOnUiThread {
                 val coarse = android.Manifest.permission.ACCESS_COARSE_LOCATION
-                val fine = android.Manifest.permission.ACCESS_FINE_LOCATION
                 val hasLocationPermission =
                     checkSelfPermission(coarse) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                    checkSelfPermission(fine) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    false
                 if (hasLocationPermission) {
                     fetchCurrentCity()
                 } else {
                     waitingForCityPermission = true
-                    requestPermissions(arrayOf(coarse, fine), 915)
+                    requestPermissions(arrayOf(coarse), 915)
                 }
             }
             return true
