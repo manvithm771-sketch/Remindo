@@ -34,9 +34,9 @@ function occursOnAutomation(item: AutomationItem, date: Date): boolean {
   start.setHours(0, 0, 0, 0);
   const day = new Date(date);
   day.setHours(0, 0, 0, 0);
-  if (day.getTime() < start.getTime()) return false;
-  if (!item.days || item.days.length === 0 || item.days.length >= 7) return true;
-  return item.days.includes(date.getDay());
+  // Automations are daily recurring reminders: show them on every calendar
+  // date from their saved start date until the user deletes them.
+  return day.getTime() >= start.getTime();
 }
 
 function occursOnReminder(item: ReminderItem, date: Date): boolean {
