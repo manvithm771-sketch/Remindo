@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { UserAccount } from "../types/reminder";
 
 const REGISTRATION_ENDPOINT = "https://script.google.com/macros/s/AKfycbxSOQbmxVbQ7jn9YQ4eqiLFXB3bWyGKnA0WJRI_bcpw52sVUTAHqHyHl8BGtBOowgTm/exec";
@@ -18,6 +18,26 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const handleCityDetected = (event: Event) => {
+      const detail = (event as CustomEvent<{ city?: string }>).detail;
+      if (detail?.city) {
+        setCity(detail.city);
+        setError("");
+      }
+    };
+    const handleCityError = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      if (detail?.message) setError(detail.message);
+    };
+    window.addEventListener("remindo-city-detected", handleCityDetected);
+    window.addEventListener("remindo-city-error", handleCityError);
+    return () => {
+      window.removeEventListener("remindo-city-detected", handleCityDetected);
+      window.removeEventListener("remindo-city-error", handleCityError);
+    };
+  }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -89,6 +109,12 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           autoComplete={autoComplete}
           value={value}
           placeholder={label}
+          onClick={() => {
+            if (label === "Your City" && !value.trim()) {
+              const nativeBridge = (window as Window & { RemindoNative?: { requestCityLocation?: () => boolean } }).RemindoNative;
+              if (nativeBridge?.requestCityLocation) nativeBridge.requestCityLocation();
+            }
+          }}
           onChange={(event) => onChange(label === "Phone Number" ? event.target.value.replace(/\D/g, "") : event.target.value)}
           className={inputClass + " placeholder:text-[#141A5E] placeholder:opacity-100"}
         />
