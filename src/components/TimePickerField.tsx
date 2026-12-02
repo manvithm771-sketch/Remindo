@@ -270,7 +270,7 @@ export function TimePickerField({
       if (selectedDayStart > todayStart) return true;
     }
     if (allowPastTime && candidate.getTime() < currentMinute.getTime()) return true;
-    const minimum = currentMinute.getTime() + 2 * 60 * 1000;
+    const minimum = currentMinute.getTime() + 1 * 60 * 1000;
     return candidate.getTime() >= minimum;
   };
 
