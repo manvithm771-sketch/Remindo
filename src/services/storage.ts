@@ -213,7 +213,7 @@ export const AutomationStore = {
       : safeParse<AutomationItem[]>(localStorage.getItem(AUTOMATIONS_KEY), []);
     if (!Array.isArray(items)) return [];
     let migrated = false;
-    const normalizedItems = items.map((item) => {
+    const normalizedItems: AutomationItem[] = items.map((item): AutomationItem => {
       const storedStartAt = Number(item.startAt);
       const storedCreatedAt = Number((item as AutomationItem & { createdAt?: number }).createdAt);
       const startAt =
