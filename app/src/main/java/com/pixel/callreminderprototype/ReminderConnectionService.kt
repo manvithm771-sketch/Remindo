@@ -53,6 +53,9 @@ class ReminderConnectionService : ConnectionService() {
             private var answeredAtMs = 0L
             private var answerHandled = false
             private var reminderTts: TextToSpeech? = null
+            private var reminderTtsReady = false
+            private var answerDelayElapsed = false
+            private var reminderSpeechStarted = false
             private val audioManager = getSystemService(AudioManager::class.java)
             private var previousAnnouncementVolume: Int? = null
 
@@ -61,6 +64,9 @@ class ReminderConnectionService : ConnectionService() {
                 setAudioModeIsVoip(true)
                 Log.i(TAG, "Requested Telecom VoIP audio mode for reminder connection")
                 setRinging()
+                // Initialize TTS while ringing to avoid adding engine startup
+                // time after the user answers the reminder call.
+                initializeReminderTts()
             }
 
             override fun onAnswer() {
@@ -69,30 +75,13 @@ class ReminderConnectionService : ConnectionService() {
                 answeredAtMs = System.currentTimeMillis()
                 Log.i(TAG, "Reminder answered; scheduling Android TextToSpeech announcement")
                 setActive()
-                mainHandler.postDelayed({ speakReminderWithAndroidTts() }, 1_000L)
+                mainHandler.postDelayed({
+                    answerDelayElapsed = true
+                    startReminderSpeechIfReady()
+                }, 1_000L)
             }
 
-            private fun speakReminderWithAndroidTts() {
-                if (connectionEnded) return
-
-                val now = java.time.LocalTime.now()
-                val minuteOfDay = now.hour * 60 + now.minute
-                val greeting = when (minuteOfDay) {
-                    in 300..719 -> "Good morning!"
-                    in 720..929 -> "Good afternoon!"
-                    in 990..1229 -> "Good evening!"
-                    else -> ""
-                }
-                val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
-                val spokenText = (listOf("Hello boss.", greeting, spokenBody))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                if (spokenText.isBlank()) {
-                    Log.e(TAG, "Android TextToSpeech received an empty reminder message")
-                    return
-                }
-
-                raiseCallVolumeForAnnouncement()
+            private fun initializeReminderTts() {
                 try {
                     val tts = TextToSpeech(this@ReminderConnectionService) { status ->
                         if (connectionEnded) {
@@ -102,17 +91,9 @@ class ReminderConnectionService : ConnectionService() {
                         }
                         if (status != TextToSpeech.SUCCESS) {
                             Log.e(TAG, "Android TextToSpeech initialization failed: status=$status")
-                            restoreCallVolume()
                             return@TextToSpeech
                         }
-
-                        val engine = reminderTts
-                        if (engine == null) {
-                            Log.e(TAG, "Android TextToSpeech initialized but engine reference is missing")
-                            restoreCallVolume()
-                            return@TextToSpeech
-                        }
-
+                        val engine = reminderTts ?: return@TextToSpeech
                         try {
                             engine.setAudioAttributes(
                                 AudioAttributes.Builder()
@@ -137,7 +118,7 @@ class ReminderConnectionService : ConnectionService() {
                             if (selectedVoice != null) {
                                 engine.voice = selectedVoice
                                 engine.setLanguage(selectedVoice.locale)
-                                Log.i(TAG, "Android TextToSpeech selected voice=${selectedVoice.name}")
+                                Log.i(TAG, "Android TextToSpeech selected voice=\${selectedVoice.name}")
                             } else {
                                 val languageResult = engine.setLanguage(Locale("en", "IN"))
                                 if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
@@ -153,14 +134,12 @@ class ReminderConnectionService : ConnectionService() {
                                 override fun onStart(utteranceId: String?) {
                                     Log.i(TAG, "Android TextToSpeech reminder playback started")
                                 }
-
                                 override fun onDone(utteranceId: String?) {
                                     Log.i(TAG, "Android TextToSpeech reminder playback completed")
                                     restoreCallVolume()
                                     reminderTts?.shutdown()
                                     reminderTts = null
                                 }
-
                                 @Deprecated("Deprecated in Java")
                                 override fun onError(utteranceId: String?) {
                                     Log.e(TAG, "Android TextToSpeech reminder playback failed")
@@ -168,7 +147,6 @@ class ReminderConnectionService : ConnectionService() {
                                     reminderTts?.shutdown()
                                     reminderTts = null
                                 }
-
                                 override fun onError(utteranceId: String?, errorCode: Int) {
                                     Log.e(TAG, "Android TextToSpeech reminder playback failed: error=$errorCode")
                                     restoreCallVolume()
@@ -176,28 +154,51 @@ class ReminderConnectionService : ConnectionService() {
                                     reminderTts = null
                                 }
                             })
-
-                            val result = engine.speak(
-                                spokenText,
-                                TextToSpeech.QUEUE_FLUSH,
-                                null,
-                                "remindo-reminder-${System.currentTimeMillis()}"
-                            )
-                            if (result == TextToSpeech.ERROR) {
-                                Log.e(TAG, "Android TextToSpeech rejected reminder announcement")
-                                restoreCallVolume()
-                            } else {
-                                Log.i(TAG, "Android TextToSpeech reminder announcement queued; textLength=${spokenText.length}")
-                            }
+                            reminderTtsReady = true
+                            Log.i(TAG, "Android TextToSpeech is ready before call answer")
+                            startReminderSpeechIfReady()
                         } catch (error: Exception) {
                             Log.e(TAG, "Android TextToSpeech setup failed", error)
-                            restoreCallVolume()
                         }
                     }
                     reminderTts = tts
                 } catch (error: Exception) {
                     Log.e(TAG, "Could not create Android TextToSpeech engine", error)
+                }
+            }
+
+            private fun startReminderSpeechIfReady() {
+                if (connectionEnded || !answerDelayElapsed || !reminderTtsReady || reminderSpeechStarted) return
+                val engine = reminderTts ?: return
+                reminderSpeechStarted = true
+                val now = java.time.LocalTime.now()
+                val minuteOfDay = now.hour * 60 + now.minute
+                val greeting = when (minuteOfDay) {
+                    in 300..719 -> "Good morning!"
+                    in 720..929 -> "Good afternoon!"
+                    in 990..1229 -> "Good evening!"
+                    else -> ""
+                }
+                val spokenBody = customSpokenMessage?.takeIf { it.isNotBlank() } ?: title
+                val spokenText = (listOf("Hello boss.", greeting, spokenBody))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                if (spokenText.isBlank()) {
+                    Log.e(TAG, "Android TextToSpeech received an empty reminder message")
+                    return
+                }
+                raiseCallVolumeForAnnouncement()
+                val result = engine.speak(
+                    spokenText,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "remindo-reminder-\${System.currentTimeMillis()}"
+                )
+                if (result == TextToSpeech.ERROR) {
+                    Log.e(TAG, "Android TextToSpeech rejected reminder announcement")
                     restoreCallVolume()
+                } else {
+                    Log.i(TAG, "Android TextToSpeech reminder announcement queued; textLength=\${spokenText.length}")
                 }
             }
 
