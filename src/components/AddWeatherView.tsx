@@ -169,7 +169,7 @@ export function AddWeatherView({
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-3 pb-10 md:px-8">
         <form onSubmit={handleSubmit} className="space-y-5">
           <TimePickerField
-            label="Daily Weather Time"
+            label="Daily Weather Report Time"
             hour24={selectedHour}
             minute={selectedMinute}
             isEmpty={!hasSelectedTime}
