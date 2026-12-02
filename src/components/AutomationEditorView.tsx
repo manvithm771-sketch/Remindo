@@ -43,7 +43,7 @@ export function AutomationEditorView({
   }, [automations, presetKind]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(ellipse_at_68%_8%,rgba(182,226,207,0.55),transparent_38%),radial-gradient(ellipse_at_50%_100%,rgba(182,226,207,0.24),transparent_34%)] text-[#1E2523]">
+    <div className="flex min-h-screen flex-col bg-[#F7FBF9] bg-[linear-gradient(180deg,#D9F0E5_0%,#E8F5EE_34%,#F8FCFA_68%,#DDEFE6_100%)] bg-[radial-gradient(ellipse_at_15%_12%,rgba(139,199,169,0.34),transparent_42%),radial-gradient(ellipse_at_88%_58%,rgba(172,220,195,0.30),transparent_44%),linear-gradient(180deg,#D9F0E5_0%,#F8FCFA_52%,#DDEFE6_100%)] text-[#1E2523]">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         {/* Top Bar */}
         <header className="relative flex items-center justify-center px-5 pt-6 pb-4">
@@ -69,7 +69,7 @@ export function AutomationEditorView({
           <button
             type="button"
             onClick={onAddItem}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[24px] bg-[#F97316] px-5 py-3 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#EA580C] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2523]"
+            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[24px] bg-[#4F9878] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_5px_16px_rgba(54,116,85,0.18)] transition-colors hover:bg-[#438568] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2523]"
           >
             <Plus className="h-5 w-5 stroke-[2.5]" />
             <span>
@@ -82,8 +82,8 @@ export function AutomationEditorView({
           </button>
         </div>
 
-        {/* Bottom Frosted Mint Reminder Sheet */}
-        <section className="flex flex-1 flex-col rounded-t-[30px] border-t border-white/80 bg-[#E6F4EE] bg-[radial-gradient(circle_at_72%_0%,rgba(164,214,192,0.78),rgba(232,245,239,0.92)_56%,rgba(247,251,249,0.98)_100%)] px-2.5 pt-5 pb-8 shadow-[0_-6px_26px_rgba(46,96,76,0.06)]">
+        {/* Reminder list blends into the full-page mint gradient; no separate white sheet. */}
+        <section className="flex flex-1 flex-col bg-transparent px-2.5 pt-5 pb-8">
           <div className="space-y-4">
             {sectionItems.map((item, index) => {
               const dayLabel =
