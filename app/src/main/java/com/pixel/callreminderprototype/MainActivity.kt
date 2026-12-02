@@ -70,7 +70,8 @@ class MainActivity : Activity() {
             "call_reminder_managed_account"
         )
 
-        window.statusBarColor = android.graphics.Color.rgb(15, 15, 16)
+        // Draw the Remindo background behind the status bar, while keeping web content below it.
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
         hideSystemNavigationBar()
 
@@ -141,7 +142,7 @@ class MainActivity : Activity() {
             }
         }
         rootLayout = FrameLayout(this)
-        rootLayout.setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
+        rootLayout.setBackgroundColor(android.graphics.Color.rgb(250, 223, 182))
         rootLayout.addView(
             webView,
             FrameLayout.LayoutParams(
@@ -150,6 +151,13 @@ class MainActivity : Activity() {
             )
         )
         setContentView(rootLayout)
+        rootLayout.setOnApplyWindowInsetsListener { _, insets ->
+            // Android 15+ draws edge-to-edge. Keep the WebView below the status bar
+            // so the tan root background, not app content, fills the system-bar area.
+            webView.setPadding(0, insets.systemWindowInsetTop, 0, 0)
+            insets
+        }
+        rootLayout.requestApplyInsets()
         ReminderNotification.createChannel(this)
         initializeWebSpeechEngine()
 
@@ -254,7 +262,8 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
             android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
