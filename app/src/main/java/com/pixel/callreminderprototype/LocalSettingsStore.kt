@@ -40,7 +40,9 @@ object LocalSettingsStore {
                     ?: "Automatic device voice")
             DurableJsonStore.write(context, VOICE_DOCUMENT, migrated.toString())
             JSONObject(DurableJsonStore.read(context, VOICE_DOCUMENT, "{}"))
-            legacy.edit().remove("english_voice_name").remove("english_voice_label").commit()
+            check(legacy.edit().remove("english_voice_name").remove("english_voice_label").commit()) {
+                "Could not clear legacy voice preferences"
+            }
         }
         return JSONObject(DurableJsonStore.read(context, VOICE_DOCUMENT, "{}"))
     }
