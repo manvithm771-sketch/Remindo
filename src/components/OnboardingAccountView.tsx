@@ -88,8 +88,9 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           inputMode={inputMode}
           autoComplete={autoComplete}
           value={value}
+          placeholder={label}
           onChange={(event) => onChange(label === "Phone Number" ? event.target.value.replace(/\D/g, "") : event.target.value)}
-          className={inputClass}
+          className={inputClass + " placeholder:text-[#141A5E] placeholder:opacity-100"}
         />
       </div>
     </div>
