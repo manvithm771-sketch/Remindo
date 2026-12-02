@@ -45,7 +45,6 @@ class MainActivity : Activity() {
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
     private lateinit var connectivityManager: ConnectivityManager
-    private lateinit var offlineView: View
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var appPageRequested = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -114,6 +113,7 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    notifyWebInternetState()
                 }
 
                 override fun shouldInterceptRequest(
@@ -149,18 +149,14 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        offlineView = createInternetRequiredView()
-        rootLayout.addView(
-            offlineView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
         setContentView(rootLayout)
         ReminderNotification.createChannel(this)
         initializeWebSpeechEngine()
 
+        // The UI is bundled locally and must load even while offline. The React
+        // app displays the existing offline page based on this native network state.
+        appPageRequested = true
+        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         updateInternetAccess(isValidatedInternetAvailable())
         registerInternetCallback()
     }
@@ -199,13 +195,18 @@ class MainActivity : Activity() {
     }
 
     private fun updateInternetAccess(available: Boolean) {
-        if (!::offlineView.isInitialized || !::webView.isInitialized) return
-        offlineView.visibility = if (available) View.GONE else View.VISIBLE
-        webView.visibility = if (available) View.VISIBLE else View.INVISIBLE
+        if (!::webView.isInitialized) return
+        notifyWebInternetState(available)
+    }
 
-        if (available && !appPageRequested) {
-            appPageRequested = true
-            webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    private fun notifyWebInternetState(available: Boolean = isValidatedInternetAvailable()) {
+        if (!::webView.isInitialized) return
+        webView.post {
+            val value = if (available) "true" else "false"
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('remindo-network-changed',{detail:{available:$value}}));",
+                null
+            )
         }
     }
 
