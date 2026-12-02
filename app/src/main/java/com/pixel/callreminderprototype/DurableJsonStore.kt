@@ -63,6 +63,9 @@ object DurableJsonStore {
         } else {
             // One-time migration from the previous plaintext JSON document format.
             val legacy = String(stored, StandardCharsets.UTF_8)
+            require(legacy.toByteArray(StandardCharsets.UTF_8).size <= MAX_DOCUMENT_BYTES) {
+                "Legacy local $name data exceeds the migration limit; original file was preserved"
+            }
             val first = legacy.trimStart().firstOrNull()
             require(legacy.isBlank() || first == '{' || first == '[') {
                 "Unrecognized local $name data format; original file was preserved"
