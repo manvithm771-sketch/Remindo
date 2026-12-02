@@ -118,7 +118,7 @@ class ReminderConnectionService : ConnectionService() {
                             if (selectedVoice != null) {
                                 engine.voice = selectedVoice
                                 engine.setLanguage(selectedVoice.locale)
-                                Log.i(TAG, "Android TextToSpeech selected voice=\${selectedVoice.name}")
+                                Log.i(TAG, "Android TextToSpeech selected voice=${selectedVoice.name}")
                             } else {
                                 val languageResult = engine.setLanguage(Locale("en", "IN"))
                                 if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
@@ -192,13 +192,13 @@ class ReminderConnectionService : ConnectionService() {
                     spokenText,
                     TextToSpeech.QUEUE_FLUSH,
                     null,
-                    "remindo-reminder-\${System.currentTimeMillis()}"
+                    "remindo-reminder-${System.currentTimeMillis()}"
                 )
                 if (result == TextToSpeech.ERROR) {
                     Log.e(TAG, "Android TextToSpeech rejected reminder announcement")
                     restoreCallVolume()
                 } else {
-                    Log.i(TAG, "Android TextToSpeech reminder announcement queued; textLength=\${spokenText.length}")
+                    Log.i(TAG, "Android TextToSpeech reminder announcement queued; textLength=${spokenText.length}")
                 }
             }
 
