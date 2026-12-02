@@ -39,7 +39,7 @@ on:
       - "postcss.config.*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:

@@ -74,6 +74,9 @@ class MainActivity : Activity() {
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
         hideSystemNavigationBar()
 
+        // Web contents debugging is available only in debug builds, never release builds.
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -82,8 +85,15 @@ class MainActivity : Activity() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
+
+            // The app is served through WebViewAssetLoader, not file:// or content://.
+            // Keep direct local-file/provider access disabled to reduce WebView attack surface.
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             addJavascriptInterface(RemindoBridge(), "RemindoNative")
@@ -128,15 +138,25 @@ class MainActivity : Activity() {
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
-                    val uri = request?.url ?: return false
-                    return if (uri.scheme == "https" || uri.scheme == "http") {
+                    val uri = request?.url ?: return true
+                    val trustedLocalPage =
+                        uri.scheme == "https" &&
+                        uri.host == "appassets.androidplatform.net" &&
+                        uri.path?.startsWith("/assets/www/") == true
+
+                    // Only the bundled app may remain inside this WebView.
+                    if (trustedLocalPage) return false
+
+                    // Open HTTPS links only from top-level navigation in the external browser.
+                    // Block HTTP, custom schemes, and all attempts to navigate subframes.
+                    if (request.isForMainFrame && uri.scheme == "https") {
                         try {
                             startActivity(Intent(Intent.ACTION_VIEW, uri))
-                            true
                         } catch (_: Exception) {
-                            false
+                            // Keep the untrusted destination out of the app WebView.
                         }
-                    } else false
+                    }
+                    return true
                 }
             }
         }
