@@ -13,7 +13,7 @@ import type {
   WeatherSettings,
 } from "../types/reminder";
 import { buildWeatherReport } from "../services/weather";
-import { CallingAccountStore } from "../services/storage";
+import { CallingAccountStore, UserAccountStore } from "../services/storage";
 
 interface SettingsViewProps {
   screen: ActiveScreen;
@@ -195,10 +195,14 @@ export function SettingsView({
   }, []);
 
   const [profileName, setProfileName] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_NAME_KEY) || accountName || "Your profile"
+    () => window.RemindoNative
+      ? accountName || "Your profile"
+      : localStorage.getItem(PREF_PROFILE_NAME_KEY) || accountName || "Your profile"
   );
   const [profileHandle, setProfileHandle] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
+    () => window.RemindoNative
+      ? accountEmail || ""
+      : localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
   );
   const profileAvatar = "./settings-avatar.png";
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -666,10 +670,29 @@ export function SettingsView({
                 onToast("Enter your email.");
                 return;
               }
+              if (window.RemindoNative) {
+                const current = UserAccountStore.get();
+                if (!current) {
+                  onToast("Your encrypted account record is unavailable. Profile was not changed.");
+                  return;
+                }
+                try {
+                  UserAccountStore.save({
+                    firstName: nextName,
+                    phoneNumber: current.phoneNumber,
+                    email: nextEmail,
+                    city: current.city,
+                  });
+                } catch (error) {
+                  onToast(error instanceof Error ? error.message : "Profile could not be saved.");
+                  return;
+                }
+              } else {
+                localStorage.setItem(PREF_PROFILE_NAME_KEY, nextName);
+                localStorage.setItem(PREF_PROFILE_HANDLE_KEY, nextEmail);
+              }
               setProfileName(nextName);
               setProfileHandle(nextEmail);
-              localStorage.setItem(PREF_PROFILE_NAME_KEY, nextName);
-              localStorage.setItem(PREF_PROFILE_HANDLE_KEY, nextEmail);
               window.dispatchEvent(new Event("remindo-profile-updated"));
               setProfileModalOpen(false);
               onToast("Profile updated.");
