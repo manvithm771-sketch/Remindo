@@ -52,7 +52,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
   ).getTime();
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#000000] text-white">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#080809] text-white" style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(105,106,111,0.38) 0%, rgba(39,40,44,0.22) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}>
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-6 pb-1 md:pl-2 md:pr-8">
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -72,8 +72,8 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-0 pb-10 md:px-8">
-        <section aria-label="Calendar" className="pt-1 pb-2">
-          <div className="flex items-center justify-center gap-1 pb-2">
+        <section aria-label="Calendar" className="relative isolate overflow-hidden rounded-[30px] border border-white/15 px-3 pt-4 pb-5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.16),0_18px_55px_rgba(0,0,0,0.55)]" style={{ backgroundImage: "radial-gradient(ellipse at 48% 0%, rgba(190,191,194,0.34) 0%, rgba(91,92,96,0.22) 26%, rgba(24,25,28,0.92) 62%, rgba(67,68,72,0.68) 100%), linear-gradient(135deg, #343539 0%, #09090a 48%, #292a2e 100%)" }}>
+          <div className="flex items-center justify-center gap-1 pb-3">
             <button
               type="button"
               aria-label="Previous month"
@@ -85,7 +85,7 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                   setCalMonth((m) => m - 1);
                 }
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-transparent"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/25 text-white/90 shadow-[inset_0_1px_3px_rgba(255,255,255,0.12)] transition-colors hover:bg-white/10"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -103,15 +103,15 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                   setCalMonth((m) => m + 1);
                 }
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#38383A] bg-[#1C1C1E] text-white transition-colors hover:bg-[#2C2C2E]"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/25 text-white/90 shadow-[inset_0_1px_3px_rgba(255,255,255,0.12)] transition-colors hover:bg-white/10"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#8E8E93]">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold tracking-wide text-white/75">
             {WEEKDAYS.map((wd) => (
-              <div key={wd} className="py-1">
+              <div key={wd} className="py-2">
                 {wd}
               </div>
             ))}
@@ -135,10 +135,10 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                     key={dayNum}
                     type="button"
                     onClick={() => setSelectedDateKey(candidate)}
-                    className={`font-mono-tabular relative flex h-11 flex-col items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
+                    className={`font-mono-tabular relative mx-auto flex h-11 w-11 flex-col items-center justify-center rounded-full border text-sm font-semibold transition-all ${
                       isSelected
-                        ? "bg-[#0A84FF] text-white shadow-xs"
-                        : "text-white hover:bg-[#1C1C1E]"
+                        ? "border-[#9ce9df]/70 bg-[#83d9ce] text-[#10201e] shadow-[0_0_22px_rgba(131,217,206,0.28),inset_0_1px_2px_rgba(255,255,255,0.55)]"
+                        : "border-white/[0.035] bg-[#292a2f]/90 text-white/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.045)] hover:bg-[#3a3b40]"
                     }`}
                   >
                     <span>{dayNum}</span>
