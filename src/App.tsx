@@ -387,7 +387,6 @@ export function App() {
             setScreen({ kind: "automation-editor", presetKind })
           }
           onOpenWeather={() => setScreen({ kind: "weather-report" })}
-          onOpenSettings={() => setScreen({ kind: "settings" })}
         />
       )}
 
