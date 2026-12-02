@@ -43,7 +43,7 @@ export function AutomationEditorView({
   }, [automations, presetKind]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(circle_at_68%_12%,rgba(182,226,207,0.55),rgba(246,251,249,1)_52%)] text-[#1E2523]">
+    <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(ellipse_at_68%_8%,rgba(182,226,207,0.55),transparent_38%),radial-gradient(ellipse_at_50%_100%,rgba(182,226,207,0.24),transparent_34%)] text-[#1E2523]">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         {/* Top Bar */}
         <header className="relative flex items-center justify-center px-5 pt-6 pb-4">
