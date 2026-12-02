@@ -260,8 +260,7 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             override fun onAbort() {
-                if (answeredAtMs == 0L) {
-                } else {
+                if (answeredAtMs > 0L) {
                     deleteOneTimeReminderAfterHandling()
                 }
                 releaseSpeech()
