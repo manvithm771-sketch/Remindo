@@ -60,35 +60,10 @@ function resolveTab(screen: ActiveScreen): TabId {
 }
 
 export function App() {
-  const [internetAvailable, setInternetAvailable] = useState(true);
+  const [internetAvailable, setInternetAvailable] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine
+  );
 
-  const checkInternetConnection = useCallback(async () => {
-    if (!navigator.onLine) {
-      setInternetAvailable(false);
-      return false;
-    }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
-    try {
-      await fetch(
-        `https://connectivitycheck.gstatic.com/generate_204?check=${Date.now()}`,
-        {
-          method: "GET",
-          mode: "no-cors",
-          cache: "no-store",
-          signal: controller.signal,
-        }
-      );
-      setInternetAvailable(true);
-      return true;
-    } catch {
-      setInternetAvailable(false);
-      return false;
-    } finally {
-      window.clearTimeout(timeoutId);
-    }
-  }, []);
 
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
   const [userAccount, setUserAccount] = useState(() => UserAccountStore.get());
@@ -112,27 +87,22 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    const handleOnline = () => {
-      void checkInternetConnection();
-    };
-    const handleOffline = () => {
-      setInternetAvailable(false);
+    const handleOnline = () => setInternetAvailable(true);
+    const handleOffline = () => setInternetAvailable(false);
+    const handleNativeNetworkChange = (event: Event) => {
+      const available = (event as CustomEvent<{ available?: boolean }>).detail?.available;
+      if (typeof available === "boolean") setInternetAvailable(available);
     };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    void checkInternetConnection();
-
-    const intervalId = window.setInterval(() => {
-      void checkInternetConnection();
-    }, 10000);
-
+    window.addEventListener("remindo-network-changed", handleNativeNetworkChange);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      window.clearInterval(intervalId);
+      window.removeEventListener("remindo-network-changed", handleNativeNetworkChange);
     };
-  }, [checkInternetConnection]);
+  }, []);
 
   useEffect(() => {
     if (!userAccount || !RequiredPermissionsStore.isNative()) return;
@@ -248,7 +218,7 @@ export function App() {
             type="button"
             aria-label="Try again"
             title="Try again"
-            onClick={() => void checkInternetConnection()}
+            onClick={() => setInternetAvailable(navigator.onLine)}
             className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent p-0"
           />
         </div>
