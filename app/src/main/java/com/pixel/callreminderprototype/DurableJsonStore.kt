@@ -136,7 +136,7 @@ object DurableJsonStore {
             buffer.get(header)
             require(header.contentEquals(MAGIC)) { "Invalid encrypted local data header" }
             val ivLength = buffer.get().toInt() and 0xff
-            require(ivLength == IV_LENGTH_BYTES && buffer.remaining() > ivLength + 16) {
+            require(ivLength == IV_LENGTH_BYTES && buffer.remaining() >= 16) {
                 "Invalid encrypted local $name data"
             }
             val iv = ByteArray(ivLength)
