@@ -148,7 +148,7 @@ export function AddWeatherView({
     e.preventDefault();
   };
 
-  const actionLabel = item ? "Edit Weather" : "Add Weather";
+  const actionLabel = item ? "Edit Weather Report" : "Add Weather Report";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FADFB6]">
@@ -162,7 +162,7 @@ export function AddWeatherView({
           <ChevronLeft className="h-7 w-7" />
         </button>
         <h1 className="text-[27px] font-bold tracking-tight text-black">
-          {item ? "Edit Weather" : "Add Weather"}
+          {item ? "Edit Weather Report" : "Add Weather Report"}
         </h1>
       </header>
 
@@ -203,7 +203,7 @@ export function AddWeatherView({
                     : "Adding..."
                   : item
                     ? "Weather updated"
-                    : "Weather added"}
+                     : "Weather Report added"}
             </span>
 
             <div
