@@ -212,9 +212,20 @@ export const AutomationStore = {
       ? nativeJson<AutomationItem[]>(() => window.RemindoNative!.getAutomations(), [])
       : safeParse<AutomationItem[]>(localStorage.getItem(AUTOMATIONS_KEY), []);
     if (!Array.isArray(items)) return [];
-    return items.map((item) => ({
+    let migrated = false;
+    const normalizedItems = items.map((item) => {
+      const storedStartAt = Number(item.startAt);
+      const storedCreatedAt = Number((item as AutomationItem & { createdAt?: number }).createdAt);
+      const startAt =
+        Number.isFinite(storedStartAt) && storedStartAt > 0
+          ? storedStartAt
+          : Number.isFinite(storedCreatedAt) && storedCreatedAt > 0
+            ? storedCreatedAt
+            : Date.now();
+      if (startAt !== storedStartAt) migrated = true;
+      return {
       id: String(item.id ?? ""),
-      startAt: Number(item.startAt ?? 0),
+      startAt,
       type: item.type === "WEATHER" ? "WEATHER" : "REMINDER",
       category:
         item.category === "tablets"
@@ -239,7 +250,12 @@ export const AutomationStore = {
         : undefined,
       language: String(item.language ?? "en"),
       enabled: item.enabled !== false,
-    }));
+      };
+    });
+    // Persist the migration so legacy records without a creation timestamp
+    // never fall back to the Unix epoch on subsequent calendar renders.
+    if (migrated) this.persist(normalizedItems);
+    return normalizedItems;
   },
 
   persist(items: AutomationItem[]): void {
@@ -263,10 +279,16 @@ export const AutomationStore = {
 
     const items = this.all();
     const idx = items.findIndex((x) => x.id === item.id);
+    const savedItem: AutomationItem = {
+      ...item,
+      // Keep the original first-created date when editing; new automations
+      // begin on the date they are first saved.
+      startAt: idx >= 0 ? items[idx].startAt ?? item.startAt ?? Date.now() : item.startAt ?? Date.now(),
+    };
     if (idx >= 0) {
-      items[idx] = item;
+      items[idx] = savedItem;
     } else {
-      items.push(item);
+      items.push(savedItem);
     }
     this.persist(items);
     return items;
