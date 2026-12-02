@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
@@ -70,6 +72,7 @@ object DurableJsonStore {
             require(legacy.isBlank() || first == '{' || first == '[') {
                 "Unrecognized local $name data format; original file was preserved"
             }
+            if (first == '{') JSONObject(legacy) else if (first == '[') JSONArray(legacy)
             writeLocked(file, legacy, name)
             legacy
         }
@@ -79,7 +82,17 @@ object DurableJsonStore {
         require(value.toByteArray(StandardCharsets.UTF_8).size <= MAX_DOCUMENT_BYTES) {
             "Local $name data exceeds the storage limit"
         }
-        writeLocked(atomicFile(context, name), value, name)
+        val file = atomicFile(context, name)
+        if (file.baseFile.exists()) {
+            val existing = file.openRead().use { input -> input.readBytes() }
+            require(existing.size <= MAX_DOCUMENT_BYTES + 128) {
+                "Existing local $name data exceeds the storage limit"
+            }
+            // Never overwrite an encrypted document whose key is missing or whose
+            // authentication tag fails. This prevents accidental data destruction.
+            if (existing.startsWith(MAGIC)) decrypt(existing, name)
+        }
+        writeLocked(file, value, name)
     }
 
     private fun writeLocked(file: AtomicFile, value: String, name: String) {
