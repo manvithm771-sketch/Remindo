@@ -81,7 +81,7 @@ object DurableJsonStore {
 
     private fun writeLocked(file: AtomicFile, value: String, name: String) {
         val plaintext = value.toByteArray(StandardCharsets.UTF_8)
-        val encrypted = encrypt(plaintext)
+        val encrypted = encrypt(plaintext, name)
         var output: java.io.FileOutputStream? = null
         try {
             output = file.startWrite()
@@ -95,9 +95,10 @@ object DurableJsonStore {
         }
     }
 
-    private fun encrypt(plaintext: ByteArray): ByteArray {
+    private fun encrypt(plaintext: ByteArray, name: String): ByteArray {
         val cipher = Cipher.getInstance(GCM_TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(name.toByteArray(StandardCharsets.UTF_8))
         val iv = cipher.iv
         require(iv.size == IV_LENGTH_BYTES) { "Unexpected AES-GCM IV length" }
         val ciphertext = cipher.doFinal(plaintext)
@@ -111,7 +112,7 @@ object DurableJsonStore {
 
     private fun decrypt(stored: ByteArray, name: String): String {
         try {
-            require(stored.size > MAGIC.size + 1 + IV_LENGTH_BYTES + 16) {
+            require(stored.size >= MAGIC.size + 1 + IV_LENGTH_BYTES + 16) {
                 "Encrypted local $name data is incomplete"
             }
             val buffer = ByteBuffer.wrap(stored)
@@ -128,7 +129,8 @@ object DurableJsonStore {
             buffer.get(ciphertext)
 
             val cipher = Cipher.getInstance(GCM_TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(name.toByteArray(StandardCharsets.UTF_8))
             val plaintext = cipher.doFinal(ciphertext)
             require(plaintext.size <= MAX_DOCUMENT_BYTES) {
                 "Decrypted local $name data exceeds the storage limit"
@@ -140,6 +142,12 @@ object DurableJsonStore {
                 error
             )
         }
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw IllegalStateException("The local encryption key is unavailable")
     }
 
     private fun getOrCreateKey(): SecretKey {
