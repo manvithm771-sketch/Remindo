@@ -43,6 +43,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
 
+            // Hide a one-time reminder from the Normal Reminder page as soon
+            // as Android accepts the incoming call. Keep its stored record
+            // for the Remindo Calendar and completion tracking.
+            if (repeat != "Daily" && repeat != "Weekly") {
+                ReminderStore.hideFromHome(context, id)
+            }
+
             // Recurring reminders keep their existing schedule. One-time
             // reminders are deliberately retained until the user answers
             // or declines the reminder call.
