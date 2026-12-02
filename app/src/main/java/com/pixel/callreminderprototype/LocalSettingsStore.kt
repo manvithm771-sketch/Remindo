@@ -21,7 +21,7 @@ object LocalSettingsStore {
             DurableJsonStore.write(context, WEATHER_DOCUMENT, migrated.toString())
             // Verify the encrypted file before removing the old plaintext preferences.
             JSONObject(DurableJsonStore.read(context, WEATHER_DOCUMENT, "{}"))
-            legacy.edit().clear().commit()
+            check(legacy.edit().clear().commit()) { "Could not clear legacy weather preferences" }
         }
         return JSONObject(DurableJsonStore.read(context, WEATHER_DOCUMENT, "{}"))
     }
