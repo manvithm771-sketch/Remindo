@@ -192,7 +192,7 @@ export function WeatherReportView({
                 onClick={onOpenAddWeather}
                 className="flex min-h-[54px] w-full items-center justify-center rounded-[28px] bg-[#F97316] px-5 py-3.5 text-[15.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#EA580C] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2523]"
               >
-                Add weather
+                Add Weather Report
               </button>
             </div>
 
