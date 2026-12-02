@@ -26,6 +26,7 @@ class ReminderConnectionService : ConnectionService() {
         const val EXTRA_SPEECH_LANGUAGE = "extra_speech_language"
         const val EXTRA_SPOKEN_MESSAGE = "extra_spoken_message"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
+        const val EXTRA_OCCURRENCE_TIME = "extra_occurrence_time"
         private const val TAG = "ReminderTelecomTest"
     }
 
@@ -42,7 +43,8 @@ class ReminderConnectionService : ConnectionService() {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
         val callerName = request.extras?.getString(EXTRA_CALLER_NAME)?.trim().orEmpty().ifBlank { title }
         val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
-        val oneTimeReminderId = request.extras?.getString(EXTRA_REMINDER_ID).orEmpty()
+        val reminderId = request.extras?.getString(EXTRA_REMINDER_ID).orEmpty()
+        val occurrenceTimeMillis = request.extras?.getLong(EXTRA_OCCURRENCE_TIME, System.currentTimeMillis()) ?: System.currentTimeMillis()
         Log.i(TAG, "Local reminder alert created; titleLength=${title.length}")
 
         return object : Connection() {
@@ -50,7 +52,6 @@ class ReminderConnectionService : ConnectionService() {
             private var connectionEnded = false
             private var answeredAtMs = 0L
             private var answerHandled = false
-            private var reminderDeleted = false
             private var reminderTts: TextToSpeech? = null
             private val audioManager = getSystemService(AudioManager::class.java)
             private var previousAnnouncementVolume: Int? = null
@@ -225,11 +226,13 @@ class ReminderConnectionService : ConnectionService() {
                 }
             }
 
-            private fun deleteOneTimeReminderAfterHandling() {
-                if (reminderDeleted || oneTimeReminderId.isBlank()) return
-                reminderDeleted = true
-                ReminderStore.delete(this@ReminderConnectionService, oneTimeReminderId)
-                Log.i(TAG, "One-time reminder deleted after call was handled")
+            private fun markReminderOccurrenceCompleted() {
+                if (reminderId.isBlank()) return
+                ReminderStore.markOccurrenceCompleted(
+                    this@ReminderConnectionService,
+                    reminderId,
+                    occurrenceTimeMillis
+                )
             }
 
             private fun releaseSpeech() {
@@ -242,9 +245,7 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             override fun onReject() {
-                if (answeredAtMs == 0L) {
-                    deleteOneTimeReminderAfterHandling()
-                }
+                markReminderOccurrenceCompleted()
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.REJECTED))
                 destroy()
@@ -252,7 +253,7 @@ class ReminderConnectionService : ConnectionService() {
 
             override fun onDisconnect() {
                 if (answeredAtMs > 0L) {
-                    deleteOneTimeReminderAfterHandling()
+                    markReminderOccurrenceCompleted()
                 }
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.LOCAL))
@@ -260,9 +261,6 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             override fun onAbort() {
-                if (answeredAtMs > 0L) {
-                    deleteOneTimeReminderAfterHandling()
-                }
                 releaseSpeech()
                 setDisconnected(DisconnectCause(DisconnectCause.CANCELED))
                 destroy()
