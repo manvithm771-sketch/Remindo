@@ -30,6 +30,10 @@ import android.widget.Button
 import android.view.Gravity
 import android.view.View
 import androidx.webkit.WebViewAssetLoader
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,13 +74,18 @@ class MainActivity : Activity() {
             "call_reminder_managed_account"
         )
 
-        // Use the Remindo tan as the actual window/decor background. On Android 15+
-        // the status bar is edge-to-edge, so statusBarColor alone is not sufficient.
+        // Draw the tan app window behind the visible Android status bar on every screen.
+        // Edge-to-edge must be configured at the Window level (targetSdk 35).
         val remindoTan = android.graphics.Color.rgb(250, 223, 182)
         window.decorView.setBackgroundColor(remindoTan)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
-        hideSystemNavigationBar()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            hide(WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -154,11 +163,11 @@ class MainActivity : Activity() {
             )
         )
         setContentView(rootLayout)
-        rootLayout.setOnApplyWindowInsetsListener { _, insets ->
-            // The root fills the status-bar area with tan. Position the WebView itself
-            // below the status bar; padding on WebView does not reliably move its content.
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
+            // Root background remains visible behind the status bar. Only the WebView
+            // is offset, so React content starts below the clock/status icons.
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             val params = webView.layoutParams as FrameLayout.LayoutParams
-            val topInset = insets.systemWindowInsetTop
             if (params.topMargin != topInset) {
                 params.topMargin = topInset
                 params.height = FrameLayout.LayoutParams.MATCH_PARENT
@@ -166,7 +175,7 @@ class MainActivity : Activity() {
             }
             insets
         }
-        rootLayout.requestApplyInsets()
+        ViewCompat.requestApplyInsets(rootLayout)
         ReminderNotification.createChannel(this)
         initializeWebSpeechEngine()
 
@@ -268,13 +277,11 @@ class MainActivity : Activity() {
         (value * resources.displayMetrics.density).toInt()
 
     private fun hideSystemNavigationBar() {
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            hide(WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
