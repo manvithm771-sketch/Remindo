@@ -52,19 +52,19 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
   ).getTime();
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5FAF7] bg-[radial-gradient(circle_at_68%_12%,rgba(182,226,207,0.55),rgba(246,251,249,1)_52%)] text-[#1E2523]">
+    <div className="flex min-h-screen flex-col bg-[#000000] text-white">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pl-1 pr-5 pt-6 pb-1 md:pl-2 md:pr-8">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#1E2523] transition-colors hover:bg-[#4E9D80]/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E9D80]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-colors hover:bg-[#1C1C1E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A84FF]"
           >
             <ChevronLeft className="h-7 w-7" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-[27px] font-bold tracking-tight text-[#1E2523]">
+            <h1 className="truncate text-[27px] font-bold tracking-tight text-white">
               To do list Calendar
             </h1>
           </div>
@@ -85,11 +85,11 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                   setCalMonth((m) => m - 1);
                 }
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-[#1E2523] transition-colors hover:bg-transparent"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-transparent"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <span className="min-w-[142px] text-center text-base font-bold text-[#1E2523]">
+            <span className="min-w-[142px] text-center text-base font-bold text-white">
               {monthLabel}
             </span>
             <button
@@ -103,13 +103,13 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                   setCalMonth((m) => m + 1);
                 }
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#4E9D80]/30 bg-[#E6F4EE]/70 text-[#1E2523] transition-colors hover:bg-[#E6F4EE]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#38383A] bg-[#1C1C1E] text-white transition-colors hover:bg-[#2C2C2E]"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#66736E]">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#8E8E93]">
             {WEEKDAYS.map((wd) => (
               <div key={wd} className="py-1">
                 {wd}
@@ -137,15 +137,15 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
                     onClick={() => setSelectedDateKey(candidate)}
                     className={`font-mono-tabular relative flex h-11 flex-col items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
                       isSelected
-                        ? "bg-[#4E9D80] text-white shadow-xs"
-                        : "text-[#1E2523] hover:bg-[#E6F4EE]"
+                        ? "bg-[#0A84FF] text-white shadow-xs"
+                        : "text-white hover:bg-[#1C1C1E]"
                     }`}
                   >
                     <span>{dayNum}</span>
                     {taskCount > 0 && (
                       <span
                         className={`mt-0.5 text-[10px] font-bold leading-none ${
-                          isSelected ? "text-white/95" : "text-[#4E9D80]"
+                          isSelected ? "text-white/95" : "text-[#0A84FF]"
                         }`}
                       >
                         {taskCount}
@@ -164,10 +164,10 @@ export function TodoCalendarView({ todos, onBack }: TodoCalendarViewProps) {
         >
           {selectedTasks.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#4E9D80]/30 bg-[#E6F4EE] text-[#2A3330]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#38383A] bg-[#1C1C1E] text-[#8E8E93]">
                 <CalendarDays className="h-5 w-5" />
               </div>
-              <p className="mt-3 text-base font-bold text-[#1E2523]">
+              <p className="mt-3 text-base font-bold text-white">
                 No tasks on this day
               </p>
             </div>
