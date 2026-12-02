@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   HelpCircle,
@@ -63,7 +62,6 @@ const GENERAL_OPTIONS: Array<{
 
 const PREF_PROFILE_NAME_KEY = "remindo_profile_name";
 const PREF_PROFILE_HANDLE_KEY = "remindo_profile_handle";
-const PREF_PROFILE_AVATAR_KEY = "remindo_profile_avatar";
 
 function SettingsSubHeader({
   title,
@@ -208,60 +206,11 @@ export function SettingsView({
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [draftName, setDraftName] = useState(profileName);
   const [draftHandle, setDraftHandle] = useState(profileHandle);
-  const [draftAvatar, setDraftAvatar] = useState(profileAvatar);
-
-  const [pendingPhotoSrc, setPendingPhotoSrc] = useState<string | null>(null);
-  const [photoZoom, setPhotoZoom] = useState(1);
-
-  const photosFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setCity(weatherSettings.city);
     setWeatherEnabled(weatherSettings.enabled);
   }, [weatherSettings]);
-
-  const handleSelectedFile = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPhotoZoom(1);
-        setPendingPhotoSrc(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleApplyPendingPhoto = () => {
-    if (!pendingPhotoSrc) return;
-    const img = new window.Image();
-    img.onload = () => {
-      const size = 320;
-      const canvasEl = document.createElement("canvas");
-      canvasEl.width = size;
-      canvasEl.height = size;
-      const ctx = canvasEl.getContext("2d");
-      if (!ctx) return;
-
-      const minDim = Math.min(img.naturalWidth, img.naturalHeight);
-      const cropSize = minDim / photoZoom;
-      const sx = (img.naturalWidth - cropSize) / 2;
-      const sy = (img.naturalHeight - cropSize) / 2;
-
-      ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, size, size);
-      const finalUrl = canvasEl.toDataURL("image/jpeg", 0.88);
-      setDraftAvatar(finalUrl);
-      setProfileAvatar(finalUrl);
-      try {
-        localStorage.setItem(PREF_PROFILE_AVATAR_KEY, finalUrl);
-      } catch {
-        // Ignore storage quota error
-      }
-      setPendingPhotoSrc(null);
-      onToast("Profile photo updated.");
-    };
-    img.src = pendingPhotoSrc;
-  };
 
   if (screen.kind === "general-settings") {
     return (
@@ -541,149 +490,95 @@ export function SettingsView({
   }
 
   if (screen.kind === "privacy") {
-    const items = [
-      "No access to Contacts",
-      "No access to SMS",
-      "No access to Camera",
-      "No access to Microphone",
-      "No access to Location / GPS",
-      "Weather uses your manually entered city",
-      "Reminder data is stored locally on this device",
+    const policy = [
+      "Remindo is intended to help users organise reminders, routines and to-do tasks.",
+      "Use the app lawfully and only for its intended personal productivity purposes.",
+      "You are responsible for the accuracy of information you enter into the app.",
+      "Keep your device protected with an appropriate screen lock.",
+      "Do not share your device with people you do not trust if your reminders contain private information.",
+      "Reminder and task information may be stored locally on your device.",
+      "Uninstalling the app or clearing its data may remove locally stored information.",
+      "Keep your own copy of any information you cannot afford to lose.",
+      "The app may require Android permissions for its reminder and alert features to function.",
+      "If you deny or revoke a required permission, some features may not work as expected.",
+      "Android battery optimisation or background restrictions may delay or prevent scheduled alerts.",
+      "You are responsible for checking that reminders are configured with the correct time and details.",
+      "Tablet reminders are prompts only and are not medical advice.",
+      "Always follow instructions provided by your qualified healthcare professional for medicines.",
+      "Hydration reminders are general prompts and are not personalised medical guidance.",
+      "Weather information requires an internet connection and may be delayed, incomplete or inaccurate.",
+      "Do not rely on the weather report as the sole source for safety-critical decisions.",
+      "Spoken alerts depend on Android call handling, device settings and available text-to-speech voices.",
+      "Remindo does not guarantee uninterrupted operation on every Android device or software version.",
+      "App features and this policy may be updated as Remindo develops.",
+      "You should review this page after app updates for changes to the policy.",
+      "For problems, use the app's available support or feedback channel when provided."
     ];
 
     return (
-      <div className="flex min-h-[calc(100vh-80px)] flex-col bg-[#0F0F10]">
+      <div
+        className="relative flex min-h-screen flex-col overflow-y-auto bg-[#080809] text-white"
+        style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(205,207,212,0.20) 0%, rgba(115,117,123,0.25) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}
+      >
         <SettingsSubHeader
-          title="Privacy & Policy"
-          subtitle="Call Reminder is designed to use only what its features need."
+          title="User Policy"
+          subtitle="Please read these guidelines for using Remindo."
           onBack={() => onNavigate({ kind: "settings" })}
         />
-
-        <main className="mx-auto w-full max-w-md flex-1 px-4 pt-2 pb-28">
-          <div className="space-y-3 rounded-[20px] bg-[#1C1C1E] p-5">
-            {items.map((line) => (
-              <div key={line} className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 shrink-0 text-[#BAFB1D]" />
-                <span className="text-sm text-[#F2F2F5]">{line}</span>
-              </div>
-            ))}
-
-            <p className="pt-2 text-xs leading-relaxed text-[#8E8E93]">
-              The app uses internet access to retrieve weather information. It
-              does not place real telephone calls; it presents a local
-              reminder-call interface and speaks your reminder aloud.
-            </p>
-          </div>
+        <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-3 pb-12">
+          <section className="rounded-[22px] border border-white/[0.08] bg-[#222226]/90 p-5 shadow-[inset_0_1px_2px_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.2)]">
+            <ol className="list-decimal space-y-3 pl-5 text-[14px] leading-relaxed text-white/75">
+              {policy.map((line) => <li key={line} className="pl-1">{line}</li>)}
+            </ol>
+          </section>
         </main>
       </div>
     );
   }
 
   if (screen.kind === "about") {
+    const faqs = [
+      {
+        question: "What does Remindo do?",
+        answer: "Remindo helps you organise reminders, daily routines and to-do tasks, with scheduled reminder alerts and spoken messages where supported by your device."
+      },
+      {
+        question: "How do Tablet, Auto and Hydration reminders work?",
+        answer: "Create an automation, choose its details and start date, then save it. The reminder is scheduled to repeat daily until you delete or disable it."
+      },
+      {
+        question: "Can I change or delete a reminder?",
+        answer: "Yes. Open the relevant reminder page, select the reminder and use its available edit or delete controls. Deleting a reminder stops its future scheduled occurrences."
+      },
+      {
+        question: "Does Remindo need an internet connection?",
+        answer: "Most reminder and to-do features are designed to work on your device. The Weather Report feature needs an internet connection to retrieve current weather information."
+      },
+      {
+        question: "Why do reminder calls or spoken alerts sometimes not work?",
+        answer: "Android permissions, battery restrictions, calling-account setup and the text-to-speech voice installed on your phone can affect alerts. Check the required permissions and Android settings if an alert does not behave as expected."
+      }
+    ];
+
     return (
-      <div className="flex min-h-[calc(100vh-80px)] flex-col bg-[#0F0F10]">
+      <div
+        className="relative flex min-h-screen flex-col overflow-y-auto bg-[#080809] text-white"
+        style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(205,207,212,0.20) 0%, rgba(115,117,123,0.25) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}
+      >
         <SettingsSubHeader
-          title="FAQ & About"
-          subtitle="Call Reminder by Pixel"
+          title="FAQ"
+          subtitle="Answers to common questions about Remindo."
           onBack={() => onNavigate({ kind: "settings" })}
         />
-
-        <main className="mx-auto w-full max-w-md flex-1 space-y-3 px-4 pt-2 pb-28">
-          <div className="rounded-[20px] bg-[#1C1C1E] p-5">
-            <h2 className="text-[20px] font-semibold text-white">
-              Call Reminder
-            </h2>
-            <p className="mt-0.5 text-xs text-[#8E8E93]">Version 0.1</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#F2F2F5]">
-              Call Reminder helps you stay organised with scheduled reminder
-              calls and spoken alerts after you answer.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate({ kind: "privacy" })}
-            className="min-h-[50px] w-full rounded-full border border-[#2C2C2E] bg-[#1C1C1E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#242426]"
-          >
-            Terms of service
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate({ kind: "calling-setup" })}
-            className="min-h-[50px] w-full rounded-full border border-[#2C2C2E] bg-[#1C1C1E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#242426]"
-          >
-            Calling account setup
-          </button>
-        </main>
-      </div>
-    );
-  }
-
-  if (pendingPhotoSrc) {
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-[#0F0F10]">
-        <header className="mx-auto flex w-full max-w-md items-center gap-2 px-4 pt-5 pb-3">
-          <button
-            type="button"
-            onClick={() => setPendingPhotoSrc(null)}
-            aria-label="Back"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BAFB1D]"
-          >
-            <ChevronLeft className="h-6 w-6" />
-          </button>
-          <h1 className="text-[22px] font-semibold tracking-tight text-white">
-            Set profile photo
-          </h1>
-        </header>
-
-        <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-between px-5 pt-6 pb-8">
-          <div className="flex flex-1 flex-col items-center justify-center w-full">
-            <div className="h-[230px] w-[230px] overflow-hidden rounded-full border-2 border-[#BAFB1D] bg-[#1C1C1E] shadow-xl">
-              <img
-                src={pendingPhotoSrc}
-                alt="Selected profile preview"
-                style={{ transform: `scale(${photoZoom})` }}
-                className="h-full w-full object-cover transition-transform duration-100"
-              />
-            </div>
-
-            <div className="mt-8 w-full max-w-xs rounded-[20px] bg-[#1C1C1E] px-4 py-3.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#8E8E93]">
-                <span>ZOOM</span>
-                <span className="font-mono-tabular text-white">
-                  {photoZoom.toFixed(1)}x
-                </span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={2.5}
-                step={0.1}
-                value={photoZoom}
-                onChange={(e) => setPhotoZoom(Number(e.target.value))}
-                aria-label="Zoom profile photo"
-                className="mt-2 w-full accent-[#BAFB1D]"
-              />
-            </div>
-          </div>
-
-          <div className="flex w-full gap-3 pt-4">
-            <button
-              type="button"
-              onClick={() => setPendingPhotoSrc(null)}
-              className="min-h-[50px] flex-1 rounded-full border border-[#2C2C2E] bg-[#1C1C1E] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#242426]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleApplyPendingPhoto}
-              className="min-h-[50px] flex-1 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#111112] hover:opacity-95"
-            >
-              Set photo
-            </button>
-          </div>
+        <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-5 pt-3 pb-12">
+          {faqs.map((faq, index) => (
+            <section key={faq.question} className="rounded-[22px] border border-white/[0.08] bg-[#222226]/90 p-5 shadow-[inset_0_1px_2px_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.2)]">
+              <h2 className="text-[16px] font-semibold leading-snug text-white">
+                {index + 1}. {faq.question}
+              </h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-white/65">{faq.answer}</p>
+            </section>
+          ))}
         </main>
       </div>
     );
@@ -708,24 +603,25 @@ export function SettingsView({
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">
         <section className="flex flex-col items-center pt-[76px] pb-[82px] text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setDraftName(profileName);
-              setDraftHandle(profileHandle);
-              setDraftAvatar(profileAvatar);
-              setProfileModalOpen(true);
-            }}
-            aria-label="Edit profile"
-            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-          >
-            <img
-              src={profileAvatar}
-              alt={profileName}
-              className="h-[190px] w-[190px] rounded-full border border-white/15 object-cover shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
-            />
-          </button>
-          <h2 className="mt-8 max-w-full truncate text-[30px] font-semibold tracking-tight text-white">{profileName}</h2>
+          <img
+            src={profileAvatar}
+            alt={profileName}
+            className="h-[190px] w-[190px] rounded-full border border-white/15 object-cover shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
+          />
+          <div className="mt-8 flex max-w-full items-center justify-center gap-3">
+            <h2 className="max-w-[70%] truncate text-[30px] font-semibold tracking-tight text-white">{profileName}</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftName(profileName);
+                setDraftHandle(profileHandle);
+                setProfileModalOpen(true);
+              }}
+              className="rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/[0.14]"
+            >
+              Edit
+            </button>
+          </div>
           <p className="mt-1 max-w-full truncate text-[19px] text-white/45">{profileHandle}</p>
         </section>
 
@@ -733,7 +629,7 @@ export function SettingsView({
           <SettingsNavRow
             icon={<Mic className="h-[25px] w-[25px]" />}
             label="Voice"
-            onClick={() => onNavigate({ kind: "voice-settings" })}
+            onClick={() => onToast("Voice settings are coming soon.")}
           />
           <div className="h-px bg-white/[0.07]" />
           <SettingsNavRow
@@ -754,62 +650,51 @@ export function SettingsView({
         <span className="text-[42px] leading-none">✦</span>
       </div>
 
-      <input
-        ref={photosFileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          handleSelectedFile(file);
-        }}
-      />
-
       {profileModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="profile-modal-title"
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm"
         >
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const nextName = draftName.trim() || accountName || "Your profile";
-              const nextHandle = draftHandle.trim() || accountEmail || "";
+              const nextName = draftName.trim();
+              const nextEmail = draftHandle.trim();
+              if (!nextName) {
+                onToast("Enter your name.");
+                return;
+              }
+              if (!nextEmail) {
+                onToast("Enter your email.");
+                return;
+              }
               setProfileName(nextName);
-              setProfileHandle(nextHandle);
-              setProfileAvatar(draftAvatar);
+              setProfileHandle(nextEmail);
               localStorage.setItem(PREF_PROFILE_NAME_KEY, nextName);
-              localStorage.setItem(PREF_PROFILE_HANDLE_KEY, nextHandle);
+              localStorage.setItem(PREF_PROFILE_HANDLE_KEY, nextEmail);
               window.dispatchEvent(new Event("remindo-profile-updated"));
-              try { localStorage.setItem(PREF_PROFILE_AVATAR_KEY, draftAvatar); } catch {}
               setProfileModalOpen(false);
               onToast("Profile updated.");
             }}
-            className="w-full max-w-md rounded-[22px] border border-[#2C2C2E] bg-[#1C1C1E] p-5 shadow-xl"
+            className="w-full max-w-sm rounded-[26px] border border-white/[0.10] bg-[#222226] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.55)]"
           >
-            <h2 id="profile-modal-title" className="text-lg font-semibold text-white">Edit profile</h2>
-            <div className="mt-4 flex flex-col items-center">
-              <button type="button" onClick={() => photosFileInputRef.current?.click()} aria-label="Edit profile image" className="group relative flex flex-col items-center">
-                <img src={draftAvatar} alt={draftName} className="h-20 w-20 rounded-full border-2 border-[#3A3A3D] object-cover" />
-                <span className="mt-2 text-xs font-medium text-white">Edit profile image</span>
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
+            <h2 id="profile-modal-title" className="text-[20px] font-semibold text-white">Edit profile</h2>
+            <p className="mt-1 text-[13px] text-white/50">Update your account name and email.</p>
+            <div className="mt-5 space-y-4">
               <div>
-                <label htmlFor="profile-name" className="block text-xs font-semibold text-[#8E8E93]">NAME</label>
-                <input id="profile-name" type="text" value={draftName} onChange={(e) => setDraftName(e.target.value)} className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-white focus:outline-none" />
+                <label htmlFor="profile-name" className="block text-xs font-semibold tracking-wide text-white/55">NAME</label>
+                <input id="profile-name" type="text" autoComplete="name" value={draftName} onChange={(e) => setDraftName(e.target.value)} className="mt-1.5 min-h-[48px] w-full rounded-xl border border-white/10 bg-[#121214] px-3.5 text-[15px] text-white focus:border-white/50 focus:outline-none" />
               </div>
               <div>
-                <label htmlFor="profile-handle" className="block text-xs font-semibold text-[#8E8E93]">USERNAME</label>
-                <input id="profile-handle" type="text" value={draftHandle} onChange={(e) => setDraftHandle(e.target.value)} className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-white focus:outline-none" />
+                <label htmlFor="profile-email" className="block text-xs font-semibold tracking-wide text-white/55">EMAIL</label>
+                <input id="profile-email" type="email" autoComplete="email" value={draftHandle} onChange={(e) => setDraftHandle(e.target.value)} className="mt-1.5 min-h-[48px] w-full rounded-xl border border-white/10 bg-[#121214] px-3.5 text-[15px] text-white focus:border-white/50 focus:outline-none" />
               </div>
             </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setProfileModalOpen(false)} className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-[#8E8E93] hover:bg-white/5">Cancel</button>
-              <button type="submit" className="min-h-[42px] rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#111112]">Save</button>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => setProfileModalOpen(false)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-white/55 hover:bg-white/5">Cancel</button>
+              <button type="submit" className="min-h-[44px] rounded-full bg-white px-6 py-2 text-sm font-semibold text-[#111112]">Save</button>
             </div>
           </form>
         </div>
