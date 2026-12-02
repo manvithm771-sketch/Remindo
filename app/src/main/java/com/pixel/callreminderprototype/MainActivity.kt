@@ -678,8 +678,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 val coarse = android.Manifest.permission.ACCESS_COARSE_LOCATION
                 val hasLocationPermission =
-                    checkSelfPermission(coarse) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                    false
+                    checkSelfPermission(coarse) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (hasLocationPermission) {
                     fetchCurrentCity()
                 } else {
