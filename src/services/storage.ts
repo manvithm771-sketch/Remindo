@@ -47,6 +47,8 @@ declare global {
       stopSpeech(): void;
       getUserAccount?(): string;
       saveUserAccount?(raw: string): string;
+      getProfileImage?(): string;
+      saveProfileImage?(dataUrl: string): string;
     };
   }
 }
@@ -567,5 +569,36 @@ export const UserAccountStore = {
       // Profile display cache is optional; the native account record is authoritative.
     }
     return record;
+  },
+};
+
+
+const PROFILE_IMAGE_KEY = "remindo_profile_image";
+
+export const ProfileImageStore = {
+  get(): string {
+    if (isNativeAndroid() && window.RemindoNative?.getProfileImage) {
+      return window.RemindoNative.getProfileImage() || "";
+    }
+    try {
+      return localStorage.getItem(PROFILE_IMAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  },
+
+  save(dataUrl: string): void {
+    if (!dataUrl.startsWith("data:image/jpeg;base64,") || dataUrl.length > 1_000_000) {
+      throw new Error("Invalid or oversized profile photo.");
+    }
+    if (isNativeAndroid()) {
+      if (!window.RemindoNative?.saveProfileImage) {
+        throw new Error("Secure profile photo storage is unavailable.");
+      }
+      const result = window.RemindoNative.saveProfileImage(dataUrl);
+      if (result !== "saved") throw new Error("Profile photo could not be saved.");
+    } else {
+      localStorage.setItem(PROFILE_IMAGE_KEY, dataUrl);
+    }
   },
 };
