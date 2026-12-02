@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Settings } from "lucide-react";
 import { fetchWeatherSnapshot } from "../services/weather";
 
 interface AutomationViewProps {
@@ -272,12 +272,19 @@ export function AutomationView({
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
       <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pt-5 pb-28">
-        <header className="px-0.5 pt-1">
+        <header className="flex items-start justify-between gap-3 px-0.5 pt-1">
           <h1 className="font-serif-greeting text-[38px] font-bold leading-[1.06] tracking-[-0.01em] text-[#3B1A08]">
             {getTimeGreeting(now)},
             <br />
             {savedName}
           </h1>
+          <div
+            aria-label="Settings"
+            title="Settings"
+            className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#362013] text-[#E3CEAE] shadow-[0_4px_10px_rgba(36,20,11,0.22)]"
+          >
+            <Settings className="h-[21px] w-[21px]" strokeWidth={2} />
+          </div>
         </header>
 
         {/* Dot-Matrix Digital Clock Card */}
