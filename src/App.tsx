@@ -62,11 +62,6 @@ function resolveTab(screen: ActiveScreen): TabId {
 }
 
 export function App() {
-  const [internetAvailable, setInternetAvailable] = useState(
-    () => typeof navigator === "undefined" || navigator.onLine
-  );
-
-
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
 
   useEffect(() => {
@@ -118,24 +113,6 @@ export function App() {
     null
   );
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handleOnline = () => setInternetAvailable(true);
-    const handleOffline = () => setInternetAvailable(false);
-    const handleNativeNetworkChange = (event: Event) => {
-      const available = (event as CustomEvent<{ available?: boolean }>).detail?.available;
-      if (typeof available === "boolean") setInternetAvailable(available);
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("remindo-network-changed", handleNativeNetworkChange);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("remindo-network-changed", handleNativeNetworkChange);
-    };
-  }, []);
 
   useEffect(() => {
     if (!userAccount || !RequiredPermissionsStore.isNative()) return;
@@ -235,35 +212,6 @@ export function App() {
     else if (tab === "automation") setScreen({ kind: "automation" });
     else setScreen({ kind: "todo" });
   };
-
-  if (!internetAvailable) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#1F2E49]">
-        <div
-          className="relative shrink-0"
-          style={{
-            width: "min(100vw, 48dvh)",
-            aspectRatio: "768 / 1600",
-            maxHeight: "100dvh",
-          }}
-        >
-          <img
-            src="./assets/aistudio/Internet_connection.png"
-            alt="No Internet Connection"
-            draggable={false}
-            className="pointer-events-none h-full w-full select-none"
-          />
-          <button
-            type="button"
-            aria-label="Try again"
-            title="Try again"
-            onClick={() => setInternetAvailable(navigator.onLine)}
-            className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent p-0"
-          />
-        </div>
-      </div>
-    );
-  }
 
   if (!userAccount) {
     return (
