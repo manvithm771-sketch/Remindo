@@ -13,6 +13,7 @@ import {
   ReminderStore,
   TodoStore,
   WeatherSettingsStore,
+  VoiceSettingsStore,
   RequiredPermissionsStore,
   type RequiredPermissionStatus,
 } from "./services/storage";
@@ -36,6 +37,7 @@ import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
 import { OnboardingAccountView } from "./components/OnboardingAccountView";
 import { UserAccountStore } from "./services/storage";
 import { PermissionsOnboardingView } from "./components/PermissionsOnboardingView";
+import { SettingsView } from "./components/SettingsView";
 
 function resolveTab(screen: ActiveScreen): TabId {
   if (
@@ -81,6 +83,7 @@ export function App() {
   const [weatherSettings, setWeatherSettings] = useState<WeatherSettings>(() =>
     WeatherSettingsStore.get()
   );
+  const [voiceSettings, setVoiceSettings] = useState(() => VoiceSettingsStore.get());
   const [activeCall, setActiveCall] = useState<IncomingCallPayload | null>(
     null
   );
@@ -189,7 +192,14 @@ export function App() {
     screen.kind !== "weather-report" &&
     screen.kind !== "add-weather" &&
     screen.kind !== "automation-editor" &&
-    screen.kind !== "automation-item-editor";
+    screen.kind !== "automation-item-editor" &&
+    screen.kind !== "settings" &&
+    screen.kind !== "general-settings" &&
+    screen.kind !== "weather-settings" &&
+    screen.kind !== "voice-settings" &&
+    screen.kind !== "calling-setup" &&
+    screen.kind !== "privacy" &&
+    screen.kind !== "about";
 
   const handleSelectTab = (tab: TabId) => {
     if (tab === "reminder") setScreen({ kind: "home" });
@@ -378,6 +388,34 @@ export function App() {
             setScreen({ kind: "automation-editor", presetKind })
           }
           onOpenWeather={() => setScreen({ kind: "weather-report" })}
+          onOpenSettings={() => setScreen({ kind: "settings" })}
+        />
+      )}
+
+      {(screen.kind === "settings" ||
+        screen.kind === "general-settings" ||
+        screen.kind === "weather-settings" ||
+        screen.kind === "voice-settings" ||
+        screen.kind === "calling-setup" ||
+        screen.kind === "privacy" ||
+        screen.kind === "about") && (
+        <SettingsView
+          screen={screen}
+          weatherSettings={weatherSettings}
+          voiceSettings={voiceSettings}
+          onNavigate={setScreen}
+          onSaveWeather={(next) => {
+            WeatherSettingsStore.save(next);
+            setWeatherSettings(next);
+          }}
+          onSaveVoice={(next) => {
+            VoiceSettingsStore.save(next);
+            setVoiceSettings(next);
+          }}
+          onTriggerCall={handleTriggerCall}
+          onToast={showToast}
+          accountName={userAccount.firstName}
+          accountEmail={userAccount.email}
         />
       )}
 
