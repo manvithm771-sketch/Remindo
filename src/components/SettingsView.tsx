@@ -27,6 +27,8 @@ interface SettingsViewProps {
   onSaveVoice: (settings: VoiceSettings) => void;
   onTriggerCall: (payload: IncomingCallPayload) => void;
   onToast: (message: string) => void;
+  accountName?: string;
+  accountEmail?: string;
 }
 
 const GENERAL_OPTIONS: Array<{
@@ -160,6 +162,8 @@ export function SettingsView({
   onSaveWeather,
   onTriggerCall,
   onToast,
+  accountName,
+  accountEmail,
 }: SettingsViewProps) {
   const [city, setCity] = useState(weatherSettings.city);
   const [weatherEnabled, setWeatherEnabled] = useState(weatherSettings.enabled);
@@ -195,10 +199,10 @@ export function SettingsView({
   }, []);
 
   const [profileName, setProfileName] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_NAME_KEY) || "Budiarti Ramlan"
+    () => localStorage.getItem(PREF_PROFILE_NAME_KEY) || accountName || "Your profile"
   );
   const [profileHandle, setProfileHandle] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || "@budiarti12"
+    () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
   );
   const [profileAvatar, setProfileAvatar] = useState<string>(
     () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "./settings-avatar.png"
@@ -690,68 +694,69 @@ export function SettingsView({
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-80px)] flex-col bg-[#0F0F10]">
-      <main className="mx-auto w-full max-w-md flex-1 space-y-3.5 px-4 pt-4 pb-28">
-        {/* Top Bar: Centered Settings Title (no upper back button) */}
-        <header className="flex items-center justify-center pt-1 pb-2">
-          <h1 className="text-[18px] font-semibold tracking-tight text-white">
-            Settings
-          </h1>
-        </header>
-
-        {/* Card 1: Profile Card */}
+    <div
+      className="relative flex min-h-screen flex-col overflow-hidden bg-[#080809] text-white"
+      style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(205,207,212,0.20) 0%, rgba(115,117,123,0.25) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}
+    >
+      <header className="relative mx-auto flex w-full max-w-3xl items-center justify-center px-5 pt-7 pb-2">
         <button
           type="button"
-          onClick={() => {
-            setDraftName(profileName);
-            setDraftHandle(profileHandle);
-            setDraftAvatar(profileAvatar);
-            setProfileModalOpen(true);
-          }}
-          className="flex min-h-[72px] w-full items-center justify-between gap-3 rounded-[20px] bg-[#1C1C1E] px-4 py-3 text-left transition-colors hover:bg-[#222225] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BAFB1D]"
+          onClick={() => onNavigate({ kind: "automation" })}
+          aria-label="Back"
+          className="absolute left-5 top-6 flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.06] bg-[#242428]/90 text-white shadow-[inset_0_1px_3px_rgba(255,255,255,0.08),0_5px_18px_rgba(0,0,0,0.25)] transition-colors hover:bg-white/10"
         >
-          <span className="flex min-w-0 items-center gap-3.5">
+          <ChevronLeft className="h-7 w-7" />
+        </button>
+        <h1 className="pt-2 text-[25px] font-semibold tracking-tight text-white">Settings</h1>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">
+        <section className="flex flex-col items-center pt-[76px] pb-[82px] text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setDraftName(profileName);
+              setDraftHandle(profileHandle);
+              setDraftAvatar(profileAvatar);
+              setProfileModalOpen(true);
+            }}
+            aria-label="Edit profile"
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
             <img
               src={profileAvatar}
               alt={profileName}
-              className="h-11 w-11 shrink-0 rounded-full object-cover"
+              className="h-[190px] w-[190px] rounded-full border border-white/15 object-cover shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
             />
-            <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold text-white">
-                {profileName}
-              </span>
-              <span className="block truncate text-[12.5px] text-[#8E8E93]">
-                {profileHandle}
-              </span>
-            </span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#8E8E93]" />
-        </button>
+          </button>
+          <h2 className="mt-8 max-w-full truncate text-[30px] font-semibold tracking-tight text-white">{profileName}</h2>
+          <p className="mt-1 max-w-full truncate text-[19px] text-white/45">{profileHandle}</p>
+        </section>
 
-        {/* Card 2: Voice */}
-        <section className="divide-y divide-[#2B2B2E] overflow-hidden rounded-[20px] bg-[#1C1C1E]">
+        <section aria-label="Settings options" className="overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#222226]/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.07),0_12px_35px_rgba(0,0,0,0.28)]">
           <SettingsNavRow
-            icon={<Mic className="h-[18px] w-[18px]" />}
+            icon={<Mic className="h-[25px] w-[25px]" />}
             label="Voice"
             onClick={() => onNavigate({ kind: "voice-settings" })}
           />
-        </section>
-
-        {/* Card 3: FAQ + Terms of service */}
-        <section className="divide-y divide-[#2B2B2E] overflow-hidden rounded-[20px] bg-[#1C1C1E]">
+          <div className="h-px bg-white/[0.07]" />
           <SettingsNavRow
-            icon={<HelpCircle className="h-[18px] w-[18px]" />}
+            icon={<HelpCircle className="h-[25px] w-[25px]" />}
             label="FAQ"
             onClick={() => onNavigate({ kind: "about" })}
           />
-
+          <div className="h-px bg-white/[0.07]" />
           <SettingsNavRow
-            icon={<Info className="h-[18px] w-[18px]" />}
-            label="Terms of service"
+            icon={<Info className="h-[25px] w-[25px]" />}
+            label="User policy"
             onClick={() => onNavigate({ kind: "privacy" })}
           />
         </section>
       </main>
+
+      <div className="pointer-events-none mx-auto flex w-full max-w-3xl justify-end px-10 pb-14 text-white/35">
+        <span className="text-[42px] leading-none">✦</span>
+      </div>
 
       <input
         ref={photosFileInputRef}
@@ -775,152 +780,42 @@ export function SettingsView({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const nextName = draftName.trim() || "Budiarti Ramlan";
-              const nextHandle = draftHandle.trim() || "@budiarti12";
+              const nextName = draftName.trim() || accountName || "Your profile";
+              const nextHandle = draftHandle.trim() || accountEmail || "";
               setProfileName(nextName);
               setProfileHandle(nextHandle);
               setProfileAvatar(draftAvatar);
               localStorage.setItem(PREF_PROFILE_NAME_KEY, nextName);
               localStorage.setItem(PREF_PROFILE_HANDLE_KEY, nextHandle);
               window.dispatchEvent(new Event("remindo-profile-updated"));
-              try {
-                localStorage.setItem(PREF_PROFILE_AVATAR_KEY, draftAvatar);
-              } catch {
-                // Ignore storage quota error
-              }
+              try { localStorage.setItem(PREF_PROFILE_AVATAR_KEY, draftAvatar); } catch {}
               setProfileModalOpen(false);
               onToast("Profile updated.");
             }}
             className="w-full max-w-md rounded-[22px] border border-[#2C2C2E] bg-[#1C1C1E] p-5 shadow-xl"
           >
-            <h2
-              id="profile-modal-title"
-              className="text-lg font-semibold text-white"
-            >
-              Edit profile
-            </h2>
-
+            <h2 id="profile-modal-title" className="text-lg font-semibold text-white">Edit profile</h2>
             <div className="mt-4 flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => photosFileInputRef.current?.click()}
-                aria-label="Edit profile image"
-                className="group relative flex flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#BAFB1D]"
-              >
-                <img
-                  src={draftAvatar}
-                  alt={draftName}
-                  className="h-20 w-20 rounded-full border-2 border-[#3A3A3D] object-cover transition-opacity group-hover:opacity-85"
-                />
-                <span className="absolute right-0 bottom-6 flex h-7 w-7 items-center justify-center rounded-full border border-[#1C1C1E] bg-[#BAFB1D] text-[#111112] shadow-xs">
-                  <Camera className="h-3.5 w-3.5" />
-                </span>
-                <span className="mt-2 text-xs font-medium text-[#BAFB1D]">
-                  Edit profile image
-                </span>
+              <button type="button" onClick={() => photosFileInputRef.current?.click()} aria-label="Edit profile image" className="group relative flex flex-col items-center">
+                <img src={draftAvatar} alt={draftName} className="h-20 w-20 rounded-full border-2 border-[#3A3A3D] object-cover" />
+                <span className="mt-2 text-xs font-medium text-white">Edit profile image</span>
               </button>
             </div>
-
             <div className="mt-4 space-y-3">
               <div>
-                <label
-                  htmlFor="profile-name"
-                  className="block text-xs font-semibold text-[#8E8E93]"
-                >
-                  NAME
-                </label>
-                <input
-                  id="profile-name"
-                  type="text"
-                  value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-[#BAFB1D] focus:outline-none"
-                />
+                <label htmlFor="profile-name" className="block text-xs font-semibold text-[#8E8E93]">NAME</label>
+                <input id="profile-name" type="text" value={draftName} onChange={(e) => setDraftName(e.target.value)} className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-white focus:outline-none" />
               </div>
               <div>
-                <label
-                  htmlFor="profile-handle"
-                  className="block text-xs font-semibold text-[#8E8E93]"
-                >
-                  USERNAME
-                </label>
-                <input
-                  id="profile-handle"
-                  type="text"
-                  value={draftHandle}
-                  onChange={(e) => setDraftHandle(e.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-[#BAFB1D] focus:outline-none"
-                />
+                <label htmlFor="profile-handle" className="block text-xs font-semibold text-[#8E8E93]">USERNAME</label>
+                <input id="profile-handle" type="text" value={draftHandle} onChange={(e) => setDraftHandle(e.target.value)} className="mt-1 min-h-[46px] w-full rounded-xl border border-[#2C2C2E] bg-[#121214] px-3.5 text-sm text-white focus:border-white focus:outline-none" />
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(false)}
-                className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-[#8E8E93] hover:bg-white/5"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="min-h-[42px] rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#111112]"
-              >
-                Save
-              </button>
+              <button type="button" onClick={() => setProfileModalOpen(false)} className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-[#8E8E93] hover:bg-white/5">Cancel</button>
+              <button type="submit" className="min-h-[42px] rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#111112]">Save</button>
             </div>
           </form>
-        </div>
-      )}
-
-      {photoSourceOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="photo-source-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-xs sm:items-center"
-        >
-          <div className="w-full max-w-md rounded-[22px] border border-[#2C2C2E] bg-[#1C1C1E] p-4 shadow-xl">
-            <h3
-              id="photo-source-title"
-              className="px-1 pb-3 text-base font-semibold text-white"
-            >
-              Profile image
-            </h3>
-
-            <div className="divide-y divide-[#2B2B2E] overflow-hidden rounded-[16px] bg-[#242426]">
-              <button
-                type="button"
-                onClick={() => {
-                  setPhotoSourceOpen(false);
-                  cameraFileInputRef.current?.click();
-                }}
-                className="flex min-h-[54px] w-full items-center gap-3.5 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/5"
-              >
-                <Camera className="h-5 w-5 text-[#BAFB1D]" />
-                <span>Open camera</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPhotoSourceOpen(false);
-                  photosFileInputRef.current?.click();
-                }}
-                className="flex min-h-[54px] w-full items-center gap-3.5 px-4 py-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/5"
-              >
-                <ImageIcon className="h-5 w-5 text-[#BAFB1D]" />
-                <span>Open photos</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPhotoSourceOpen(false)}
-              className="mt-3 min-h-[46px] w-full rounded-full bg-[#2B2B2E] px-4 py-2 text-sm font-medium text-[#F2F2F5] hover:bg-[#343438]"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
       )}
     </div>
