@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
   HelpCircle,
-  Image as ImageIcon,
   Info,
   Mic,
 } from "lucide-react";
@@ -212,11 +210,9 @@ export function SettingsView({
   const [draftHandle, setDraftHandle] = useState(profileHandle);
   const [draftAvatar, setDraftAvatar] = useState(profileAvatar);
 
-  const [photoSourceOpen, setPhotoSourceOpen] = useState(false);
   const [pendingPhotoSrc, setPendingPhotoSrc] = useState<string | null>(null);
   const [photoZoom, setPhotoZoom] = useState(1);
 
-  const cameraFileInputRef = useRef<HTMLInputElement | null>(null);
   const photosFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
