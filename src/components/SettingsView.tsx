@@ -582,15 +582,14 @@ export function SettingsView({
 
   return (
     <div
-      className="relative flex min-h-screen flex-col overflow-hidden bg-[#080809] text-white"
-      style={{ backgroundImage: "radial-gradient(ellipse at 50% 8%, rgba(205,207,212,0.20) 0%, rgba(115,117,123,0.25) 34%, transparent 66%), linear-gradient(145deg, #111114 0%, #030304 48%, #17181b 100%)" }}
+      className="relative flex min-h-screen flex-col overflow-hidden bg-black text-white"
     >
       <header className="relative mx-auto flex w-full max-w-3xl items-center justify-center px-5 pt-7 pb-2">
         <button
           type="button"
           onClick={() => onNavigate({ kind: "automation" })}
           aria-label="Back"
-          className="absolute left-5 top-6 flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.06] bg-[#242428]/90 text-white shadow-[inset_0_1px_3px_rgba(255,255,255,0.08),0_5px_18px_rgba(0,0,0,0.25)] transition-colors hover:bg-white/10"
+          className="absolute left-5 top-8 flex h-12 w-12 items-center justify-center text-white transition-colors hover:text-white/75"
         >
           <ChevronLeft className="h-7 w-7" />
         </button>
@@ -598,7 +597,7 @@ export function SettingsView({
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">
-        <section className="flex flex-col items-center pt-[76px] pb-[82px] text-center">
+        <section className="flex flex-col items-center pt-[52px] pb-[82px] text-center">
           <img
             src={profileAvatar}
             alt={profileName}
@@ -641,10 +640,6 @@ export function SettingsView({
           />
         </section>
       </main>
-
-      <div className="pointer-events-none mx-auto flex w-full max-w-3xl justify-end px-10 pb-14 text-white/35">
-        <span className="text-[42px] leading-none">✦</span>
-      </div>
 
       {profileModalOpen && (
         <div
