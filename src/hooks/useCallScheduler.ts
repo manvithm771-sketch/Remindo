@@ -91,8 +91,6 @@ export function useCallScheduler({
             updateReminders((prev) =>
               prev.map((r) => (r.id === item.id ? { ...r, timeMillis: nextTime } : r))
             );
-          } else {
-            updateReminders((prev) => prev.filter((r) => r.id !== item.id));
           }
 
           notifyBrowser(item.title);
@@ -100,6 +98,7 @@ export function useCallScheduler({
             id: item.id,
             title: item.title,
             spokenMessage: item.description.trim() || item.title,
+            occurrenceTimeMillis: item.timeMillis,
           });
         }
       }
