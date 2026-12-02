@@ -127,6 +127,7 @@ export const ReminderStore = {
       repeat: (item.repeat === "Daily" || item.repeat === "Weekly" ? item.repeat : "None") as RepeatMode,
       enabled: item.enabled !== false,
       description: String(item.description ?? ""),
+      completedOccurrenceAt: Number.isFinite(Number(item.completedOccurrenceAt)) && Number(item.completedOccurrenceAt) > 0 ? Number(item.completedOccurrenceAt) : undefined,
     }));
   },
 
@@ -151,6 +152,16 @@ export const ReminderStore = {
     const next = this.all().filter((x) => x.id !== id);
     this.saveAll(next);
     return next;
+  },
+
+  markOccurrenceCompleted(id: string, occurrenceTimeMillis: number): ReminderItem[] {
+    const items = this.all();
+    const idx = items.findIndex((x) => x.id === id);
+    if (idx >= 0) {
+      items[idx] = { ...items[idx], completedOccurrenceAt: occurrenceTimeMillis };
+      this.saveAll(items);
+    }
+    return items;
   },
 
   setEnabled(id: string, enabled: boolean): ReminderItem[] {
