@@ -8,13 +8,8 @@ interface OnboardingAccountViewProps {
 }
 
 const ALLOWED_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
-const PHONE_ALLOWED_CHARS_REGEX = /^[+\d\s()-]{7,20}$/;
-
 function validatePhone(value: string): boolean {
-  const trimmed = value.trim();
-  if (!PHONE_ALLOWED_CHARS_REGEX.test(trimmed)) return false;
-  const digits = trimmed.replace(/\D/g, "");
-  return digits.length >= 7 && digits.length <= 15;
+  return /^\d{10}$/.test(value);
 }
 
 export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps) {
@@ -34,7 +29,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
     const trimmedCity = city.trim();
 
     if (!trimmedName) return setError("Please enter your first name.");
-    if (!validatePhone(trimmedPhone)) return setError("Please enter a valid phone number.");
+    if (!validatePhone(trimmedPhone)) return setError("Wrong phone number. Please enter exactly 10 digits.");
     if (!ALLOWED_EMAIL_REGEX.test(trimmedEmail)) return setError("Please enter a valid Gmail or email.com address.");
     if (!trimmedCity) return setError("Please enter your city.");
 
@@ -93,7 +88,8 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           inputMode={inputMode}
           autoComplete={autoComplete}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => onChange(label === "Phone Number" ? event.target.value.replace(/\D/g, "").slice(0, 10) : event.target.value)}
+          maxLength={label === "Phone Number" ? 10 : undefined}
           className={inputClass}
         />
       </div>
