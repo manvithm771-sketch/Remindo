@@ -187,7 +187,7 @@ export function TodoTaskCard({
                     }
                   } else {
                     const cardWidth = e.currentTarget.offsetWidth;
-                    const commitThreshold = cardWidth > 0 ? cardWidth * 0.72 : 220;
+                    const commitThreshold = cardWidth > 0 ? Math.max(64, Math.min(120, cardWidth * 0.28)) : 90;
                     if (delta >= commitThreshold) onCompleteTodo?.(item.id);
                     else if (delta <= -commitThreshold) onMarkMissed?.(item.id);
                   }
