@@ -6,9 +6,6 @@ import android.app.AlertDialog
 import android.app.ProgressDialog
 import android.content.ComponentName
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.location.Criteria
 import android.location.Geocoder
@@ -54,9 +51,6 @@ class MainActivity : Activity() {
     private lateinit var rootLayout: FrameLayout
     private lateinit var telecom: TelecomManager
     private lateinit var accountHandle: PhoneAccountHandle
-    private lateinit var connectivityManager: ConnectivityManager
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var appPageRequested = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var waitingForCityPermission = false
     private val fileChooserRequest = 7401
@@ -74,7 +68,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Create/read the per-install identity before any local data store is accessed.
         InstallIdentity.initialize(this)
-        connectivityManager = getSystemService(ConnectivityManager::class.java)
         telecom = getSystemService(TelecomManager::class.java)
         accountHandle = PhoneAccountHandle(
             ComponentName(this, ReminderConnectionService::class.java),
@@ -134,7 +127,6 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    notifyWebInternetState()
                 }
 
                 override fun shouldInterceptRequest(
@@ -187,102 +179,9 @@ class MainActivity : Activity() {
         ReminderNotification.createChannel(this)
         initializeWebSpeechEngine()
 
-        // The UI is bundled locally and must load even while offline. The React
-        // app displays the existing offline page based on this native network state.
-        appPageRequested = true
+        // Load the bundled app directly. Core Remindo screens and local storage work offline.
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
-        updateInternetAccess(isValidatedInternetAvailable())
-        registerInternetCallback()
     }
-
-    private fun isValidatedInternetAvailable(): Boolean {
-        val network = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    }
-
-    private fun registerInternetCallback() {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                refreshInternetAccess()
-            }
-
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                refreshInternetAccess()
-            }
-
-            override fun onLost(network: Network) {
-                refreshInternetAccess()
-            }
-        }
-        networkCallback = callback
-        try {
-            connectivityManager.registerDefaultNetworkCallback(callback)
-        } catch (_: Exception) {
-            // The initial connectivity check remains active if callback registration fails.
-        }
-    }
-
-    private fun refreshInternetAccess() {
-        runOnUiThread { updateInternetAccess(isValidatedInternetAvailable()) }
-    }
-
-    private fun updateInternetAccess(available: Boolean) {
-        if (!::webView.isInitialized) return
-        notifyWebInternetState(available)
-    }
-
-    private fun notifyWebInternetState(available: Boolean = isValidatedInternetAvailable()) {
-        if (!::webView.isInitialized) return
-        webView.post {
-            val value = if (available) "true" else "false"
-            webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('remindo-network-changed',{detail:{available:$value}}));",
-                null
-            )
-        }
-    }
-
-    private fun createInternetRequiredView(): View {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(32), dp(24), dp(32), dp(24))
-            setBackgroundColor(android.graphics.Color.rgb(15, 15, 16))
-        }
-        val title = TextView(this).apply {
-            text = "Internet connection required"
-            textSize = 23f
-            setTextColor(android.graphics.Color.WHITE)
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        }
-        val message = TextView(this).apply {
-            text = "Connect to the internet to access Remindo. The app will become available automatically when your connection is restored."
-            textSize = 15f
-            setTextColor(android.graphics.Color.rgb(190, 190, 195))
-            gravity = Gravity.CENTER
-            setLineSpacing(dp(4).toFloat(), 1f)
-        }
-        val retry = Button(this).apply {
-            text = "Try again"
-            setOnClickListener { refreshInternetAccess() }
-        }
-        container.addView(title, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(14) })
-        container.addView(message, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(24) })
-        container.addView(retry, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        return container
-    }
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
 
     private fun hideSystemNavigationBar() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -432,9 +331,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        networkCallback?.let {
-            try { connectivityManager.unregisterNetworkCallback(it) } catch (_: Exception) {}
-        }
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("RemindoNative")
             webView.destroy()
