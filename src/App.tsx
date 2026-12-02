@@ -68,6 +68,22 @@ export function App() {
 
 
   const [screen, setScreen] = useState<ActiveScreen>({ kind: "home" });
+
+  useEffect(() => {
+    if (!window.RemindoNative?.setStatusBarBackground) return;
+    // Keep the Android status-bar strip the same colour as the active page.
+    // These are the actual top-edge colours of the mint pages; all other
+    // Remindo screens use the app's tan background.
+    const statusBarColor =
+      screen.kind === "automation-editor"
+        ? "#D9F0E5"
+        : screen.kind === "weather-report"
+          ? "#F5FAF7"
+          : "#FADFB6";
+    window.RemindoNative.setStatusBarBackground(statusBarColor);
+  }, [screen]);
+
+
   const [userAccount, setUserAccount] = useState(() => UserAccountStore.get());
   const [permissionStatus, setPermissionStatus] = useState<RequiredPermissionStatus>(() => RequiredPermissionsStore.get());
   const refreshPermissionStatus = useCallback(() => {
