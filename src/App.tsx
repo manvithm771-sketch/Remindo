@@ -83,7 +83,9 @@ export function App() {
       "about",
     ];
     const statusBarColor =
-      screen.kind === "automation-editor"
+      screen.kind === "reminders-calendar" || screen.kind === "todo-calendar"
+        ? "#080809"
+        : screen.kind === "automation-editor"
         ? "#D9F0E5"
         : screen.kind === "weather-report"
           ? "#F5FAF7"
