@@ -9,10 +9,10 @@ interface Props {
 
 type StepId = "notifications" | "exactAlarms" | "phoneState" | "callingAccount";
 const STEPS: { id: StepId; title: string; description: string; detail: string; action: string }[] = [
-  { id: "notifications", title: "Allow notifications", description: "Remindo shows an alert before a scheduled reminder call.", detail: "Allow notifications so reminder alerts can appear when the app is not open.", action: "Allow notifications" },
-  { id: "exactAlarms", title: "Allow alarms & reminders", description: "Remindo needs permission to schedule reminders at the times you select.", detail: "Android will open Alarms & reminders. Enable Allow setting alarms and reminders, then return to Remindo.", action: "Open alarm access" },
-  { id: "phoneState", title: "Allow phone status access", description: "Android requires this permission for Remindo to verify that its Calling Account is enabled.", detail: "Allow phone status access. Remindo uses it only to check the enabled state of its own reminder-calling account.", action: "Allow phone status access" },
-  { id: "callingAccount", title: "Enable reminder calls", description: "Remindo uses Android Calling Accounts to show scheduled reminders as incoming reminder calls.", detail: "Enable Remindo in the Calling Accounts settings, then return to this page.", action: "Open calling accounts" },
+  { id: "notifications", title: "Allow notifications", description: "Remindo shows an alert before a scheduled reminder call.", detail: "Remindo needs permission to send notifications.", action: "Allow notifications" },
+  { id: "exactAlarms", title: "Allow alarms & reminders", description: "Remindo needs permission to schedule reminders at the times you select.", detail: "This permission allows Remindo to schedule your reminders at the exact times you choose.", action: "Open alarm access" },
+  { id: "phoneState", title: "Allow phone status access", description: "Android requires this permission for Remindo to verify that its Calling Account is enabled.", detail: "Remindo uses this permission to check whether its reminder-calling account is enabled. This helps ensure your scheduled reminder calls can work correctly.", action: "Allow phone status access" },
+  { id: "callingAccount", title: "Enable reminder calls", description: "Remindo uses Android Calling Accounts to show scheduled reminders as incoming reminder calls.", detail: "Enable Remindo in Android's Calling Accounts settings. This allows your scheduled reminder as incoming reminder calls.", action: "Open calling accounts" },
 ];
 
 export function PermissionsOnboardingView({ status, onRefresh }: Props) {
