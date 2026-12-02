@@ -771,39 +771,6 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun getCallHistory(): String = DurableJsonStore.read(this@MainActivity, "call-history", "[]")
-
-        @JavascriptInterface
-        fun replaceCallHistory(raw: String): String {
-            return try {
-                val parsed = JSONArray(raw)
-                val normalized = JSONArray()
-                val start = (parsed.length() - 200).coerceAtLeast(0)
-                for (i in start until parsed.length()) {
-                    val item = parsed.getJSONObject(i)
-                    val id = item.optString("id").trim()
-                    if (id.isNotBlank()) {
-                        normalized.put(JSONObject().apply {
-                            put("id", id)
-                            put("title", item.optString("title", "Reminder"))
-                            put("message", item.optString("message", ""))
-                            put("source", item.optString("source", "reminder"))
-                            put("status", item.optString("status", "ringing"))
-                            put("calledAt", item.optLong("calledAt", System.currentTimeMillis()))
-                            if (item.has("durationSeconds") && !item.isNull("durationSeconds")) {
-                                put("durationSeconds", item.optLong("durationSeconds").coerceAtLeast(0))
-                            }
-                        })
-                    }
-                }
-                DurableJsonStore.write(this@MainActivity, "call-history", normalized.toString())
-                getCallHistory()
-            } catch (error: Exception) {
-                JSONObject().put("error", error.message ?: "Unable to save call history").toString()
-            }
-        }
-
-        @JavascriptInterface
         fun getAutomations(): String = JSONArray().also { array ->
             AutomationStore.all(this@MainActivity).forEach { item ->
                 array.put(JSONObject().apply {

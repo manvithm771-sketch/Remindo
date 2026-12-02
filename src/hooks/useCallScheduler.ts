@@ -100,7 +100,6 @@ export function useCallScheduler({
             id: item.id,
             title: item.title,
             spokenMessage: item.description.trim() || item.title,
-            source: "reminder",
           });
         }
       }
@@ -130,7 +129,6 @@ export function useCallScheduler({
               id: auto.id,
               title: auto.title,
               spokenMessage: spokenParts.join(". ") || auto.title,
-              source: "automation",
             });
           } else if (auto.type === "WEATHER" && auto.city.trim()) {
             buildWeatherReport(auto.city)
@@ -140,7 +138,6 @@ export function useCallScheduler({
                   id: auto.id,
                   title: "Weather",
                   spokenMessage: report,
-                  source: "weather",
                 });
               })
               .catch(() => {});
@@ -164,7 +161,6 @@ export function useCallScheduler({
                 id: "daily-weather-8am",
                 title: "Weather",
                 spokenMessage: report,
-                source: "weather",
               });
             })
             .catch(() => {});

@@ -282,7 +282,6 @@ export function SettingsView({
           id: `weather-test-${Date.now()}`,
           title: "Weather",
           spokenMessage: report,
-          source: "weather",
         });
       } catch (err) {
         onToast(
@@ -439,7 +438,6 @@ export function SettingsView({
         title: "Call Reminder Test",
         spokenMessage:
           "This is a test reminder call. Your spoken alerts are ready.",
-        source: "test",
       });
     };
 
