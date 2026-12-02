@@ -1013,7 +1013,7 @@ class MainActivity : Activity() {
                     check(DurableJsonStore.read(this@MainActivity, "user-account", "") == migrated.toString()) {
                         "Account migration verification failed"
                     }
-                    legacy.edit().clear().commit()
+                    check(legacy.edit().clear().commit()) { "Could not clear legacy account preferences" }
                 }
             }
 
