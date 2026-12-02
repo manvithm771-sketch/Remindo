@@ -15,6 +15,7 @@ type CalendarEntry = {
   time: string;
   kind: string;
   enabled: boolean;
+  topRightLabel: string;
 };
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -76,6 +77,7 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
           time: timeLabel(when.getHours(), when.getMinutes()),
           kind: "Normal reminder",
           enabled: item.enabled,
+          topRightLabel: item.completedOccurrenceAt && dateKey(new Date(item.completedOccurrenceAt)) === key ? "Completed" : "Pending",
         });
       }
       for (const item of automations) {
@@ -93,6 +95,7 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
           time: timeLabel(item.hour, item.minute),
           kind,
           enabled: item.enabled,
+          topRightLabel: "Every day",
         });
       }
     }
@@ -170,6 +173,7 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
                     index={index}
                     title={entry.title}
                     subtitle={`${entry.kind}${entry.enabled ? "" : " · Paused"}\n${entry.time}`}
+                    topRightLabel={entry.topRightLabel}
                     showSerialNumber={false}
                   />
                 </li>
