@@ -241,7 +241,7 @@ export function AutomationView({
 
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
-      <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pt-5 pb-28">
+      <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pt-8 pb-28">
         {/* Dot-Matrix Digital Clock Card */}
         <section
           aria-label="Current time"
