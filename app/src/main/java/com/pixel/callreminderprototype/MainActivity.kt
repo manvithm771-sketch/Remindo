@@ -940,6 +940,29 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getProfileImage(): String {
+            return try {
+                DurableJsonStore.read(this@MainActivity, "profile-image", "")
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun saveProfileImage(dataUrl: String): String {
+            return try {
+                require(dataUrl.startsWith("data:image/jpeg;base64,") && dataUrl.length <= 1_000_000) {
+                    "Invalid or oversized profile photo"
+                }
+                DurableJsonStore.write(this@MainActivity, "profile-image", dataUrl)
+                "saved"
+            } catch (error: Exception) {
+                android.util.Log.e("RemindoProfile", "Could not save profile photo", error)
+                ""
+            }
+        }
+
+        @JavascriptInterface
         fun getUserAccount(): String {
             // Migrate the previous SharedPreferences account exactly once.
             if (!DurableJsonStore.exists(this@MainActivity, "user-account")) {
