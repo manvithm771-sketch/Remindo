@@ -74,12 +74,24 @@ export function App() {
     // Keep the Android status-bar strip the same colour as the active page.
     // These are the actual top-edge colours of the mint pages; all other
     // Remindo screens use the app's tan background.
+    const darkSettingsScreens = [
+      "settings",
+      "general-settings",
+      "weather-settings",
+      "voice-settings",
+      "calling-setup",
+      "about",
+    ];
     const statusBarColor =
       screen.kind === "automation-editor"
         ? "#D9F0E5"
         : screen.kind === "weather-report"
           ? "#F5FAF7"
-          : "#FADFB6";
+          : screen.kind === "privacy"
+            ? "#111114"
+            : darkSettingsScreens.includes(screen.kind)
+              ? "#0F0F10"
+              : "#FADFB6";
     window.RemindoNative.setStatusBarBackground(statusBarColor);
   }, [screen]);
 
