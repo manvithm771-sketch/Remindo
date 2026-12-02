@@ -11,6 +11,7 @@
 - A Content Security Policy restricts scripts to the bundled origin, disables frames and plugins, and permits only the required weather and registration service origins for network connections.
 - Android cleartext traffic is disabled at the application level.
 - The APK workflow uses read-only repository contents permission.
+- Native JavaScript bridge write methods enforce request-size and collection-count limits, with field-length checks for reminder, task, automation, weather, voice, and account data. Incoming call text is bounded before Android Telecom receives it.
 
 ## Existing protections verified
 
