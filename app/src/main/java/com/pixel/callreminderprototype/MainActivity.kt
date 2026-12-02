@@ -78,7 +78,8 @@ class MainActivity : Activity() {
         // Edge-to-edge must be configured at the Window level (targetSdk 35).
         val remindoTan = android.graphics.Color.rgb(250, 223, 182)
         window.decorView.setBackgroundColor(remindoTan)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.statusBarColor = remindoTan
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -590,6 +591,19 @@ class MainActivity : Activity() {
     }
 
     inner class RemindoBridge {
+        @JavascriptInterface
+        fun setStatusBarBackground(colorHex: String) {
+            val value = colorHex.trim()
+            if (!Regex("^#[0-9A-Fa-f]{6}$").matches(value)) return
+            val color = try { android.graphics.Color.parseColor(value) } catch (_: Exception) { return }
+            runOnUiThread {
+                if (::rootLayout.isInitialized) rootLayout.setBackgroundColor(color)
+                window.statusBarColor = color
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
+                    android.graphics.Color.luminance(color) > 0.5f
+            }
+        }
+
         @JavascriptInterface
         fun getRequiredPermissionStatus(): String {
             val phoneStateGranted = android.os.Build.VERSION.SDK_INT < 23 ||
