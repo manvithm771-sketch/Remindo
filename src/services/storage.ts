@@ -394,6 +394,7 @@ export const TodoStore = {
         id: String(item.id ?? ""),
         title: String(item.title ?? ""),
         completed: Boolean(item.completed),
+        missed: Boolean(item.missed),
         createdAt,
         dueAt:
           typeof item.dueAt === "number" && Number.isFinite(item.dueAt)
@@ -479,6 +480,7 @@ export const TodoStore = {
         ? {
             ...item,
             completed: false,
+            missed: true,
             createdAt: missedTime,
             ...(item.dueAt !== undefined ? { dueAt: missedTime } : {}),
           }
