@@ -378,8 +378,7 @@ class MainActivity : Activity() {
 
     private fun configureWebSpeechEngine() {
         val engine = webSpeechTts ?: return
-        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val savedName = prefs.getString("english_voice_name", null)
+        val savedName = LocalSettingsStore.voice(this).optString("voiceName", null)
         val voices = orderedOfflineEnglishVoices(engine)
         val selected = voices.firstOrNull { it.name == savedName && hasMaleVoiceHint(it.name) }
             ?: voices.firstOrNull { hasMaleVoiceHint(it.name) }
@@ -496,8 +495,7 @@ class MainActivity : Activity() {
             return
         }
 
-        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val savedName = prefs.getString("english_voice_name", null)
+        val savedName = LocalSettingsStore.voice(this).optString("voiceName", null)
         var selectedIndex = voices.indexOfFirst { it.name == savedName && hasMaleVoiceHint(it.name) }
             .let { if (it >= 0) it else voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }.let { male -> if (male >= 0) male else 0 } }
         val labels = voices.map { voice ->
@@ -530,10 +528,12 @@ class MainActivity : Activity() {
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val voice = voices[selectedIndex]
-                prefs.edit()
-                    .putString("english_voice_name", voice.name)
-                    .putString("english_voice_label", labels[selectedIndex])
-                    .apply()
+                LocalSettingsStore.saveVoice(
+                    this,
+                    JSONObject()
+                        .put("voiceName", voice.name)
+                        .put("voiceLabel", labels[selectedIndex])
+                )
                 configureWebSpeechEngine()
                 dialog.dismiss()
                 webView.evaluateJavascript(
@@ -873,10 +873,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun getWeatherSettings(): String {
-            val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
-            return JSONObject().put("city", prefs.getString(WeatherAlarmReceiver.KEY_CITY, "") ?: "")
-                .put("language", prefs.getString(WeatherAlarmReceiver.KEY_LANGUAGE, "en") ?: "en")
-                .put("enabled", prefs.getBoolean(WeatherAlarmReceiver.KEY_ENABLED, false)).toString()
+            return LocalSettingsStore.weather(this@MainActivity).toString()
         }
 
         @JavascriptInterface
@@ -888,10 +885,13 @@ class MainActivity : Activity() {
                 val language = o.optString("language", "en")
                 require(city.length <= 120 && language.length <= 20) { "Invalid weather settings" }
                 val enabled = o.optBoolean("enabled", false)
-                val prefs = getSharedPreferences(WeatherAlarmReceiver.PREFS, MODE_PRIVATE)
-                prefs.edit().putString(WeatherAlarmReceiver.KEY_CITY, city)
-                    .putString(WeatherAlarmReceiver.KEY_LANGUAGE, language)
-                    .putBoolean(WeatherAlarmReceiver.KEY_ENABLED, enabled).apply()
+                LocalSettingsStore.saveWeather(
+                    this@MainActivity,
+                    JSONObject()
+                        .put("city", city)
+                        .put("language", language)
+                        .put("enabled", enabled)
+                )
                 if (enabled && city.isNotBlank()) WeatherAlarmReceiver.scheduleNext(this@MainActivity)
                 else WeatherAlarmReceiver.cancelScheduled(this@MainActivity)
                 getWeatherSettings()
@@ -922,11 +922,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun getVoiceSettings(): String {
-            val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-            val voiceName = prefs.getString("english_voice_name", null)
-            return JSONObject().put("voiceName", voiceName ?: JSONObject.NULL)
-                .put("voiceLabel", prefs.getString("english_voice_label", "Automatic device voice") ?: "Automatic device voice")
-                .toString()
+            return LocalSettingsStore.voice(this@MainActivity).toString()
         }
 
         @JavascriptInterface
@@ -937,10 +933,12 @@ class MainActivity : Activity() {
                 val voiceName = if (o.isNull("voiceName")) null else o.optString("voiceName")
                 val voiceLabel = o.optString("voiceLabel", "Automatic device voice")
                 require((voiceName?.length ?: 0) <= 200 && voiceLabel.length <= 240) { "Voice settings are too long" }
-                getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit()
-                    .putString("english_voice_name", voiceName)
-                    .putString("english_voice_label", voiceLabel)
-                    .apply()
+                LocalSettingsStore.saveVoice(
+                    this@MainActivity,
+                    JSONObject()
+                        .put("voiceName", voiceName ?: JSONObject.NULL)
+                        .put("voiceLabel", voiceLabel)
+                )
                 getVoiceSettings()
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "Unable to save voice settings").toString()
@@ -1012,6 +1010,10 @@ class MainActivity : Activity() {
                         .put("email", email.trim().lowercase(Locale.ROOT))
                         .put("createdAt", legacy.getLong("created_at", System.currentTimeMillis()))
                     DurableJsonStore.write(this@MainActivity, "user-account", migrated.toString())
+                    check(DurableJsonStore.read(this@MainActivity, "user-account", "") == migrated.toString()) {
+                        "Account migration verification failed"
+                    }
+                    legacy.edit().clear().commit()
                 }
             }
 
