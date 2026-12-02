@@ -23,7 +23,11 @@ object LocalSettingsStore {
             JSONObject(DurableJsonStore.read(context, WEATHER_DOCUMENT, "{}"))
             check(legacy.edit().clear().commit()) { "Could not clear legacy weather preferences" }
         }
-        return JSONObject(DurableJsonStore.read(context, WEATHER_DOCUMENT, "{}"))
+        val settings = JSONObject(DurableJsonStore.read(context, WEATHER_DOCUMENT, "{}"))
+        check(context.getSharedPreferences(WeatherAlarmReceiver.PREFS, Context.MODE_PRIVATE).edit().clear().commit()) {
+            "Could not clear legacy weather preferences"
+        }
+        return settings
     }
 
     fun saveWeather(context: Context, value: JSONObject) {
@@ -44,7 +48,12 @@ object LocalSettingsStore {
                 "Could not clear legacy voice preferences"
             }
         }
-        return JSONObject(DurableJsonStore.read(context, VOICE_DOCUMENT, "{}"))
+        val settings = JSONObject(DurableJsonStore.read(context, VOICE_DOCUMENT, "{}"))
+        check(context.getSharedPreferences("call_reminder_settings", Context.MODE_PRIVATE).edit()
+            .remove("english_voice_name").remove("english_voice_label").commit()) {
+            "Could not clear legacy voice preferences"
+        }
+        return settings
     }
 
     fun saveVoice(context: Context, value: JSONObject) {
