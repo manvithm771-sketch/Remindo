@@ -21,6 +21,7 @@ const PROFILE_HANDLE_KEY = "remindo_profile_handle";
 declare global {
   interface Window {
     RemindoNative?: {
+      setStatusBarBackground(colorHex: string): void;
       getInstallIdentity(): string;
       getReminders(): string;
       replaceReminders(raw: string): string;
