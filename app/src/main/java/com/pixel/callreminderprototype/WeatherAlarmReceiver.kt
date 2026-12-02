@@ -40,8 +40,8 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
         }
 
         fun scheduleNext(context: Context) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (!prefs.getBoolean(KEY_ENABLED, false)) return
+            val settings = LocalSettingsStore.weather(context)
+            if (!settings.optBoolean("enabled", false)) return
 
             val now = Calendar.getInstance()
             val next = Calendar.getInstance().apply {
@@ -364,10 +364,10 @@ class WeatherAlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_ENABLED, false)) return
-        val city = prefs.getString(KEY_CITY, null) ?: return
-        val language = "en"
+        val settings = LocalSettingsStore.weather(context)
+        if (!settings.optBoolean("enabled", false)) return
+        val city = settings.optString("city", "").takeIf { it.isNotBlank() } ?: return
+        val language = settings.optString("language", "en")
 
         // Schedule tomorrow first, so a network failure does not stop future reports.
         scheduleNext(context)

@@ -16,6 +16,11 @@ android {
         versionName = "0.1"
     }
 
+    buildFeatures {
+        // MainActivity uses BuildConfig.DEBUG to disable WebView debugging in release builds.
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

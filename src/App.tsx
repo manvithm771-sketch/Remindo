@@ -383,6 +383,7 @@ export function App() {
       {screen.kind === "automation" && (
         <AutomationView
           defaultCity={weatherSettings.city}
+          defaultName={userAccount.firstName}
           onOpenSetup={(presetKind) =>
             setScreen({ kind: "automation-editor", presetKind })
           }
