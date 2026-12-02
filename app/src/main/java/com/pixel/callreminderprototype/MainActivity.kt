@@ -70,7 +70,10 @@ class MainActivity : Activity() {
             "call_reminder_managed_account"
         )
 
-        // Draw the Remindo background behind the status bar, while keeping web content below it.
+        // Use the Remindo tan as the actual window/decor background. On Android 15+
+        // the status bar is edge-to-edge, so statusBarColor alone is not sufficient.
+        val remindoTan = android.graphics.Color.rgb(250, 223, 182)
+        window.decorView.setBackgroundColor(remindoTan)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
         hideSystemNavigationBar()
@@ -152,9 +155,15 @@ class MainActivity : Activity() {
         )
         setContentView(rootLayout)
         rootLayout.setOnApplyWindowInsetsListener { _, insets ->
-            // Android 15+ draws edge-to-edge. Keep the WebView below the status bar
-            // so the tan root background, not app content, fills the system-bar area.
-            webView.setPadding(0, insets.systemWindowInsetTop, 0, 0)
+            // The root fills the status-bar area with tan. Position the WebView itself
+            // below the status bar; padding on WebView does not reliably move its content.
+            val params = webView.layoutParams as FrameLayout.LayoutParams
+            val topInset = insets.systemWindowInsetTop
+            if (params.topMargin != topInset) {
+                params.topMargin = topInset
+                params.height = FrameLayout.LayoutParams.MATCH_PARENT
+                webView.layoutParams = params
+            }
             insets
         }
         rootLayout.requestApplyInsets()
@@ -261,7 +270,9 @@ class MainActivity : Activity() {
     private fun hideSystemNavigationBar() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
     }
