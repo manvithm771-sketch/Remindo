@@ -200,9 +200,7 @@ export function SettingsView({
   const [profileHandle, setProfileHandle] = useState<string>(
     () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
   );
-  const [profileAvatar, setProfileAvatar] = useState<string>(
-    () => localStorage.getItem(PREF_PROFILE_AVATAR_KEY) || "./settings-avatar.png"
-  );
+  const profileAvatar = "./settings-avatar.png";
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [draftName, setDraftName] = useState(profileName);
   const [draftHandle, setDraftHandle] = useState(profileHandle);
