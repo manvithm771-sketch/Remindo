@@ -27,7 +27,7 @@ object TodoStore {
             check(DurableJsonStore.read(context, DATA_FILE, "[]") == legacy) {
                 "To-do migration verification failed"
             }
-            legacyPrefs.edit().remove(KEY_ITEMS).commit()
+            check(legacyPrefs.edit().remove(KEY_ITEMS).commit()) { "Could not clear legacy to-do preferences" }
         }
         val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
         val result = mutableListOf<TodoItem>()
