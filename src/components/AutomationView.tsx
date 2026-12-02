@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { MapPin, Settings } from "lucide-react";
 import { fetchWeatherSnapshot } from "../services/weather";
+import { UserAccountStore } from "../services/storage";
 
 interface AutomationViewProps {
   defaultCity?: string;
+  defaultName?: string;
   onOpenSetup: (presetKind: "tablets" | "auto" | "hydration") => void;
   onOpenWeather: () => void;
   onOpenSettings: () => void;
@@ -210,12 +212,15 @@ function SoftPillClock({ date }: { date: Date }) {
 
 const PREF_PROFILE_NAME_KEY = "remindo_profile_name";
 
-function readSavedProfileName(): string {
+function readSavedProfileName(fallback?: string): string {
+  if (window.RemindoNative) {
+    return UserAccountStore.get()?.firstName || fallback || "Your profile";
+  }
   try {
     const saved = localStorage.getItem(PREF_PROFILE_NAME_KEY)?.trim();
-    return saved || "Manvith";
+    return saved || fallback || "Manvith";
   } catch {
-    return "Manvith";
+    return fallback || "Manvith";
   }
 }
 
@@ -229,12 +234,13 @@ function getTimeGreeting(date: Date): string {
 
 export function AutomationView({
   defaultCity,
+  defaultName,
   onOpenSetup,
   onOpenWeather,
   onOpenSettings,
 }: AutomationViewProps) {
   const [now, setNow] = useState(() => new Date());
-  const [savedName, setSavedName] = useState<string>(() => readSavedProfileName());
+  const [savedName, setSavedName] = useState<string>(() => readSavedProfileName(defaultName));
   const [weatherTemp, setWeatherTemp] = useState(28);
   const [weatherCond, setWeatherCond] = useState("Partly Cloudy");
   const [weatherCity, setWeatherCity] = useState(defaultCity?.trim() || "Bengaluru");
@@ -245,14 +251,14 @@ export function AutomationView({
   }, []);
 
   useEffect(() => {
-    const syncName = () => setSavedName(readSavedProfileName());
+    const syncName = () => setSavedName(readSavedProfileName(defaultName));
     window.addEventListener("storage", syncName);
     window.addEventListener("remindo-profile-updated", syncName);
     return () => {
       window.removeEventListener("storage", syncName);
       window.removeEventListener("remindo-profile-updated", syncName);
     };
-  }, []);
+  }, [defaultName]);
 
   useEffect(() => {
     const targetCity = defaultCity?.trim() || "Bengaluru";
