@@ -50,7 +50,6 @@ export function PermissionsOnboardingView({ status, onRefresh }: Props) {
     <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#FADFB6] px-5 py-8 text-[#19191D]">
       <main className="w-full max-w-md">
         <header className="mb-7 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#19191D] text-2xl font-bold text-[#FADFB6]">R</div>
           <h1 className="mt-2 text-[27px] font-bold tracking-tight">Required permissions</h1>
         </header>
         <div className="mb-5 flex items-center justify-between rounded-2xl bg-white/70 px-4 py-3">
