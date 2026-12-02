@@ -119,8 +119,7 @@ class ReminderConnectionService : ConnectionService() {
                                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                                     .build()
                             )
-                            val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-                            val savedVoiceName = prefs.getString("english_voice_name", null)
+                            val savedVoiceName = LocalSettingsStore.voice(this).optString("voiceName", null)
                             val englishVoices = engine.voices.orEmpty()
                                 .filter { it.locale.language == "en" }
                                 .sortedWith(
