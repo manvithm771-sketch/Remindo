@@ -196,12 +196,12 @@ export function SettingsView({
 
   const [profileName, setProfileName] = useState<string>(
     () => window.RemindoNative
-      ? accountName || "Your profile"
+      ? UserAccountStore.get()?.firstName || accountName || "Your profile"
       : localStorage.getItem(PREF_PROFILE_NAME_KEY) || accountName || "Your profile"
   );
   const [profileHandle, setProfileHandle] = useState<string>(
     () => window.RemindoNative
-      ? accountEmail || ""
+      ? UserAccountStore.get()?.email || accountEmail || ""
       : localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
   );
   const profileAvatar = "./settings-avatar.png";
