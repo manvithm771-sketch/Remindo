@@ -26,7 +26,7 @@ export function ReminderHomeView({
   onOpenCalendar,
   onSelectReminder,
 }: ReminderHomeViewProps) {
-  const ordered = [...reminders].sort((a, b) => a.timeMillis - b.timeMillis);
+  const ordered = reminders.filter((item) => !item.hiddenFromHome).sort((a, b) => a.timeMillis - b.timeMillis);
 
   return (
     <div className="automation-paper-bg flex min-h-[calc(100vh-80px)] flex-col">
