@@ -116,7 +116,10 @@ export function WeatherReportView({
           <div className="space-y-4">
             {/* Current city and edit control */}
             <div className="flex min-h-[48px] items-center gap-2 px-1">
-              <MapPin className="h-4 w-4 shrink-0 text-[#F97316]" />
+              <span className="relative flex h-5 w-5 shrink-0 items-center justify-center text-[#F97316]">
+                <MapPin className="h-5 w-5" />
+                <span aria-hidden="true" className="absolute left-[8px] top-[6px] h-[4px] w-[4px] rounded-full bg-[#F97316]" />
+              </span>
               <p className="text-[16px] font-bold text-black">
                 {weatherSettings.city.trim() || "Bengaluru"}
               </p>
