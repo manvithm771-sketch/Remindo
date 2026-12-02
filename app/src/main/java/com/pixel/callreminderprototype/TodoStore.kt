@@ -30,6 +30,9 @@ object TodoStore {
             check(legacyPrefs.edit().remove(KEY_ITEMS).commit()) { "Could not clear legacy to-do preferences" }
         }
         val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).commit()) {
+            "Could not clear legacy to-do preferences"
+        }
         val result = mutableListOf<TodoItem>()
         try {
             val array = JSONArray(raw)
