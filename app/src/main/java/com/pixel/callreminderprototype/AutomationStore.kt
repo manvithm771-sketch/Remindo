@@ -46,7 +46,7 @@ object AutomationStore {
             check(DurableJsonStore.read(context, DATA_FILE, "[]") == legacy) {
                 "Automation migration verification failed"
             }
-            legacyPrefs.edit().remove(KEY_ITEMS).commit()
+            check(legacyPrefs.edit().remove(KEY_ITEMS).commit()) { "Could not clear legacy automation preferences" }
         }
         val raw = DurableJsonStore.read(context, DATA_FILE, "[]")
         val result = mutableListOf<AutomationItem>()
