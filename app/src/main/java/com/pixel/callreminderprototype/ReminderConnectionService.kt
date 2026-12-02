@@ -22,6 +22,7 @@ import java.util.Locale
 class ReminderConnectionService : ConnectionService() {
     companion object {
         const val EXTRA_REMINDER_TITLE = "extra_reminder_title"
+        const val EXTRA_CALLER_NAME = "extra_caller_name"
         const val EXTRA_SPEECH_LANGUAGE = "extra_speech_language"
         const val EXTRA_SPOKEN_MESSAGE = "extra_spoken_message"
         const val EXTRA_HISTORY_ID = "extra_history_id"
@@ -40,6 +41,7 @@ class ReminderConnectionService : ConnectionService() {
         request: ConnectionRequest
     ): Connection {
         val title = request.extras?.getString(EXTRA_REMINDER_TITLE) ?: "Reminder"
+        val callerName = request.extras?.getString(EXTRA_CALLER_NAME)?.trim().orEmpty().ifBlank { title }
         val customSpokenMessage = request.extras?.getString(EXTRA_SPOKEN_MESSAGE)
         val historyId = request.extras?.getString(EXTRA_HISTORY_ID).orEmpty()
         val oneTimeReminderId = request.extras?.getString(EXTRA_REMINDER_ID).orEmpty()
@@ -56,7 +58,7 @@ class ReminderConnectionService : ConnectionService() {
             private var previousAnnouncementVolume: Int? = null
 
             init {
-                setCallerDisplayName(title, TelecomManager.PRESENTATION_ALLOWED)
+                setCallerDisplayName(callerName, TelecomManager.PRESENTATION_ALLOWED)
                 setAudioModeIsVoip(true)
                 Log.i(TAG, "Requested Telecom VoIP audio mode for reminder connection")
                 setRinging()
