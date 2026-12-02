@@ -104,6 +104,14 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
             )
             val extras = android.os.Bundle().apply {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, item.title)
+                putString(
+                    ReminderConnectionService.EXTRA_CALLER_NAME,
+                    when (item.category.lowercase()) {
+                        "tablets" -> "Tablet"
+                        "hydration" -> "Water"
+                        else -> item.title.trim().ifBlank { "Reminder" }
+                    }
+                )
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, "en")
                 putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spoken)
                 putString(ReminderConnectionService.EXTRA_HISTORY_ID, historyId)
