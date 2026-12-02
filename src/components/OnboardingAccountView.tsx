@@ -88,8 +88,7 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           inputMode={inputMode}
           autoComplete={autoComplete}
           value={value}
-          onChange={(event) => onChange(label === "Phone Number" ? event.target.value.replace(/\D/g, "").slice(0, 10) : event.target.value)}
-          maxLength={label === "Phone Number" ? 10 : undefined}
+          onChange={(event) => onChange(label === "Phone Number" ? event.target.value.replace(/\D/g, "") : event.target.value)}
           className={inputClass}
         />
       </div>
