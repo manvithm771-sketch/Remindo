@@ -13,7 +13,7 @@ import type {
   WeatherSettings,
 } from "../types/reminder";
 import { buildWeatherReport } from "../services/weather";
-import { CallingAccountStore } from "../services/storage";
+import { CallingAccountStore, ProfileImageStore } from "../services/storage";
 
 interface SettingsViewProps {
   screen: ActiveScreen;
@@ -201,6 +201,10 @@ export function SettingsView({
     () => localStorage.getItem(PREF_PROFILE_HANDLE_KEY) || accountEmail || ""
   );
   const profileAvatar = "./settings-avatar.png";
+  const [profileImage, setProfileImage] = useState(() => ProfileImageStore.get() || profileAvatar);
+  const [profileImageModalOpen, setProfileImageModalOpen] = useState(false);
+  const [draftProfileImage, setDraftProfileImage] = useState(profileImage);
+  const [profileImageBusy, setProfileImageBusy] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [draftName, setDraftName] = useState(profileName);
   const [draftHandle, setDraftHandle] = useState(profileHandle);
@@ -598,11 +602,21 @@ export function SettingsView({
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">
         <section className="flex flex-col items-center pt-[52px] pb-[82px] text-center">
-          <img
-            src={profileAvatar}
-            alt={profileName}
-            className="h-[190px] w-[190px] rounded-full border border-white/15 object-cover shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setDraftProfileImage(profileImage);
+              setProfileImageModalOpen(true);
+            }}
+            aria-label="Change profile photo"
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            <img
+              src={profileImage}
+              alt={profileName}
+              className="h-[190px] w-[190px] rounded-full border border-white/15 object-cover shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
+            />
+          </button>
           <div className="mt-8 flex max-w-full items-center justify-center gap-3">
             <h2 className="max-w-[70%] truncate text-[30px] font-semibold tracking-tight text-white">{profileName}</h2>
             <button
@@ -640,6 +654,102 @@ export function SettingsView({
           />
         </section>
       </main>
+
+      {profileImageModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-photo-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-5 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-[26px] border border-white/[0.10] bg-[#222226] p-5 text-center shadow-[0_20px_70px_rgba(0,0,0,0.55)]">
+            <h2 id="profile-photo-modal-title" className="text-[20px] font-semibold text-white">Profile photo</h2>
+            <p className="mt-1 text-[13px] text-white/50">Choose a photo from your phone.</p>
+            <img
+              src={draftProfileImage}
+              alt="Profile photo preview"
+              className="mx-auto mt-5 h-40 w-40 rounded-full border border-white/15 object-cover"
+            />
+            <label className="mt-5 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.08] px-4 text-sm font-semibold text-white hover:bg-white/[0.14]">
+              {profileImageBusy ? "Preparing photo..." : "Select from photos"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={profileImageBusy}
+                onChange={async (event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (!file) return;
+                  if (!file.type.startsWith("image/")) {
+                    onToast("Choose an image file.");
+                    return;
+                  }
+                  setProfileImageBusy(true);
+                  try {
+                    const objectUrl = URL.createObjectURL(file);
+                    const image = new Image();
+                    image.onload = () => {
+                      try {
+                        const maxSide = 640;
+                        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                        const canvas = document.createElement("canvas");
+                        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                        const context = canvas.getContext("2d");
+                        if (!context) throw new Error("Photo could not be processed.");
+                        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                        setDraftProfileImage(canvas.toDataURL("image/jpeg", 0.82));
+                        URL.revokeObjectURL(objectUrl);
+                        setProfileImageBusy(false);
+                      } catch (error) {
+                        URL.revokeObjectURL(objectUrl);
+                        setProfileImageBusy(false);
+                        onToast(error instanceof Error ? error.message : "Photo could not be processed.");
+                      }
+                    };
+                    image.onerror = () => {
+                      URL.revokeObjectURL(objectUrl);
+                      setProfileImageBusy(false);
+                      onToast("This photo could not be opened. Choose another image.");
+                    };
+                    image.src = objectUrl;
+                  } catch {
+                    setProfileImageBusy(false);
+                    onToast("Could not open your phone's photos.");
+                  }
+                }}
+              />
+            </label>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setProfileImageModalOpen(false)}
+                className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-white/55 hover:bg-white/5"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={profileImageBusy || draftProfileImage === profileAvatar}
+                onClick={() => {
+                  try {
+                    ProfileImageStore.save(draftProfileImage);
+                    setProfileImage(draftProfileImage);
+                    setProfileImageModalOpen(false);
+                    onToast("Profile photo updated.");
+                  } catch {
+                    onToast("Could not save this photo. Choose a smaller image.");
+                  }
+                }}
+                className="min-h-[44px] rounded-full bg-white px-6 py-2 text-sm font-semibold text-[#111112] disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {profileModalOpen && (
         <div
