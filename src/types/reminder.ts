@@ -10,6 +10,7 @@ export interface ReminderItem {
   enabled: boolean;
   description: string;
   completedOccurrenceAt?: number;
+  hiddenFromHome?: boolean;
 }
 
 export type AutomationType = "REMINDER" | "WEATHER";
