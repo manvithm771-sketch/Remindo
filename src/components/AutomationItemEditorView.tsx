@@ -156,8 +156,8 @@ export function AutomationItemEditorView({
     currentMinute.setSeconds(0, 0);
     const chosenTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), selectedHour, selectedMinute, 0, 0);
     if (chosenTime.getTime() >= currentMinute.getTime() &&
-        chosenTime.getTime() < currentMinute.getTime() + 2 * 60 * 1000) {
-      onToast("Choose a time at least 2 minutes from now.");
+        chosenTime.getTime() < currentMinute.getTime() + 1 * 60 * 1000) {
+      onToast("Choose a time in the next minute or later.");
       return null;
     }
 
