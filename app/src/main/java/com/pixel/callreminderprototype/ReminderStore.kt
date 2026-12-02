@@ -15,7 +15,8 @@ data class ReminderItem(
     val language: String,
     val repeat: String,
     val enabled: Boolean = true,
-    val description: String = ""
+    val description: String = "",
+    val completedOccurrenceAt: Long? = null
 )
 
 object ReminderStore {
@@ -42,7 +43,8 @@ object ReminderStore {
                     o.optString("language", "en"),
                     o.optString("repeat", "None"),
                     o.optBoolean("enabled", true),
-                    o.optString("description", "")
+                    o.optString("description", ""),
+                    if (o.has("completedOccurrenceAt") && !o.isNull("completedOccurrenceAt")) o.optLong("completedOccurrenceAt") else null
                 ))
             }
         } catch (_: Exception) { }
@@ -60,6 +62,7 @@ object ReminderStore {
                 put("repeat", item.repeat)
                 put("enabled", item.enabled)
                 put("description", item.description)
+                if (item.completedOccurrenceAt != null) put("completedOccurrenceAt", item.completedOccurrenceAt)
             })
         }
         DurableJsonStore.write(context, DATA_FILE, array.toString())
@@ -71,6 +74,15 @@ object ReminderStore {
         if (index >= 0) items[index] = item else items.add(item)
         saveAll(context, items)
         if (item.enabled) schedule(context, item) else cancel(context, item.id)
+    }
+
+    fun markOccurrenceCompleted(context: Context, id: String, occurrenceTimeMillis: Long) {
+        val items = all(context)
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        items[index] = items[index].copy(completedOccurrenceAt = occurrenceTimeMillis)
+        saveAll(context, items)
+        android.util.Log.i("ReminderStore", "Marked reminder occurrence completed id=$id")
     }
 
     fun delete(context: Context, id: String) {
@@ -96,18 +108,6 @@ object ReminderStore {
 
     fun schedule(context: Context, item: ReminderItem) {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return
-        val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
-            action = "com.pixel.callreminderprototype.REMINDER_${item.id}"
-            putExtra("id", item.id)
-            putExtra("title", item.title)
-            putExtra("language", item.language)
-            putExtra("repeat", item.repeat)
-            putExtra("description", item.description)
-        }
-        val pending = PendingIntent.getBroadcast(
-            context, item.id.hashCode(), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         val calendar = Calendar.getInstance().apply { timeInMillis = item.timeMillis }
         val now = System.currentTimeMillis()
         while (calendar.timeInMillis <= now) {
@@ -117,17 +117,31 @@ object ReminderStore {
                 else -> return
             }
         }
+        val occurrenceTimeMillis = calendar.timeInMillis
+        val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
+            action = "com.pixel.callreminderprototype.REMINDER_${item.id}"
+            putExtra("id", item.id)
+            putExtra("title", item.title)
+            putExtra("language", item.language)
+            putExtra("repeat", item.repeat)
+            putExtra("description", item.description)
+            putExtra("occurrenceTimeMillis", occurrenceTimeMillis)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, item.id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
                 alarm.canScheduleExactAlarms()
             ) {
                 alarm.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                    occurrenceTimeMillis,
                     pending
                 )
             } else {
-                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, occurrenceTimeMillis, pending)
                 android.util.Log.w("ReminderStore", "Exact alarm access unavailable; scheduled an inexact fallback")
             }
             android.util.Log.i("ReminderStore", "Scheduled reminder id=${item.id} at ${calendar.time}")
