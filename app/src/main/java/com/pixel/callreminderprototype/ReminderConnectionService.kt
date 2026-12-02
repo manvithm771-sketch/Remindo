@@ -125,13 +125,14 @@ class ReminderConnectionService : ConnectionService() {
                             val englishVoices = engine.voices.orEmpty()
                                 .filter { it.locale.language == "en" }
                                 .sortedWith(
-                                    compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
-                                        .thenByDescending { hasMaleVoiceHint(it.name) }
+                                    compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                                        .thenByDescending { !it.isNetworkConnectionRequired }
                                         .thenByDescending { it.quality }
                                         .thenByDescending { it.locale.country == "IN" }
                                         .thenBy { it.name }
                                 )
-                            val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName }
+                            val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName && hasMaleVoiceHint(it.name) }
+                                ?: englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
                                 ?: englishVoices.firstOrNull()
                             if (selectedVoice != null) {
                                 engine.voice = selectedVoice
