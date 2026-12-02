@@ -30,11 +30,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 putString(ReminderConnectionService.EXTRA_REMINDER_TITLE, title)
                 putString(ReminderConnectionService.EXTRA_SPEECH_LANGUAGE, language)
                 putString(ReminderConnectionService.EXTRA_SPOKEN_MESSAGE, spokenMessage)
-                // Only one-time reminders are deleted when their call is
-                // answered or declined. Daily/weekly reminders remain active.
-                if (repeat == "None") {
-                    putString(ReminderConnectionService.EXTRA_REMINDER_ID, id)
-                }
+                putLong(ReminderConnectionService.EXTRA_OCCURRENCE_TIME, intent.getLongExtra("occurrenceTimeMillis", System.currentTimeMillis()))
+                // Keep every reminder in the calendar; the Telecom connection records completion.
+                putString(ReminderConnectionService.EXTRA_REMINDER_ID, id)
             }
             ReminderNotification.show(
                 context,
