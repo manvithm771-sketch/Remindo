@@ -80,32 +80,39 @@ object ReminderTtsPreloader {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
+
         val englishVoices = tts.voices.orEmpty()
             .filter { it.locale.language == "en" }
             .sortedWith(
-                compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                compareByDescending<android.speech.tts.Voice> { isMaleEnglishVoice(it) }
                     .thenByDescending { !it.isNetworkConnectionRequired }
                     .thenByDescending { it.quality }
                     .thenByDescending { it.locale.country == "IN" }
                     .thenBy { it.name }
             )
-        val selectedVoice = englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
-        if (selectedVoice != null) {
-            tts.voice = selectedVoice
-            tts.setLanguage(selectedVoice.locale)
-            Log.i(TAG, "Selected installed English male voice: ${selectedVoice.name}")
+        val selectedMaleVoice = englishVoices.firstOrNull { isMaleEnglishVoice(it) }
+
+        // Set the language first. Some TTS engines reset their selected voice
+        // when setLanguage() is called, so apply the chosen voice afterwards.
+        val requestedLocale = selectedMaleVoice?.locale ?: Locale("en", "IN")
+        var languageResult = tts.setLanguage(requestedLocale)
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+        ) {
+            languageResult = tts.setLanguage(Locale.ENGLISH)
+        }
+
+        if (selectedMaleVoice != null) {
+            tts.voice = selectedMaleVoice
+            tts.setPitch(1.0f)
+            Log.i(TAG, "Selected actual male English voice: name=${selectedMaleVoice.name}, locale=${selectedMaleVoice.locale}, quality=${selectedMaleVoice.quality}, network=${selectedMaleVoice.isNetworkConnectionRequired}")
         } else {
-            val languageResult = tts.setLanguage(Locale("en", "IN"))
-            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
-                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
-            ) {
-                tts.setLanguage(Locale.ENGLISH)
-            }
+            // Android does not expose reliable voice-gender metadata on every
+            // TTS engine. Do not label a pitch-shifted default voice as male.
             tts.setPitch(0.88f)
-            Log.w(TAG, "No identifiable English male voice installed; using lower-pitch system fallback")
+            Log.e(TAG, "NO MALE ENGLISH VOICE FOUND. Available English voices: ${englishVoices.joinToString { "${it.name} [${it.locale}, features=${it.features}]" }}")
         }
         tts.setSpeechRate(0.96f)
-        if (selectedVoice != null) tts.setPitch(1.0f)
 
         val readyCallbacks: List<(TextToSpeech) -> Unit>
         synchronized(this) {
@@ -114,7 +121,7 @@ object ReminderTtsPreloader {
             readyCallbacks = callbacks.toList()
             callbacks.clear()
         }
-        Log.i(TAG, "Shared Android TTS engine is ready")
+        Log.i(TAG, "Shared Android TTS engine is ready; maleVoiceSelected=${selectedMaleVoice != null}")
         readyCallbacks.forEach { callback ->
             try { callback(tts) } catch (error: Exception) {
                 Log.e(TAG, "TTS ready callback failed", error)
@@ -122,9 +129,16 @@ object ReminderTtsPreloader {
         }
     }
 
-    private fun hasMaleVoiceHint(name: String): Boolean {
-        val normalized = name.lowercase(Locale.ROOT)
-        return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
-            .any { token -> normalized.contains(token) }
+    private fun isMaleEnglishVoice(voice: android.speech.tts.Voice): Boolean {
+        val name = voice.name.lowercase(Locale.ROOT)
+        val features = voice.features.orEmpty().joinToString(" ").lowercase(Locale.ROOT)
+        val explicitMaleName = Regex("(^|[^a-z])(male|masculine|man|david|mark|james|daniel|guy|alex|tom|matthew)([^a-z]|$)")
+            .containsMatchIn(name)
+        val explicitMaleFeature = Regex("(^|[^a-z])(male|masculine)([^a-z]|$)")
+            .containsMatchIn(features)
+        val explicitlyFemale = Regex("(^|[^a-z])(female|feminine|woman)([^a-z]|$)")
+            .containsMatchIn(name) || Regex("(^|[^a-z])(female|feminine)([^a-z]|$)")
+            .containsMatchIn(features)
+        return !explicitlyFemale && (explicitMaleName || explicitMaleFeature)
     }
 }
