@@ -4,7 +4,6 @@ import type {
   RepeatMode,
   TodoItem,
   UserAccount,
-  VoiceSettings,
   WeatherSettings,
 } from "../types/reminder";
 
@@ -12,11 +11,8 @@ const REMINDERS_KEY = "pixel_call_reminders_items";
 const AUTOMATIONS_KEY = "pixel_daily_automations_items";
 const TODOS_KEY = "pixel_call_todo_items";
 const WEATHER_KEY = "call_reminder_weather_prefs";
-const VOICE_KEY = "call_reminder_voice_settings";
 const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
 const USER_ACCOUNT_KEY = "remindo_user_account";
-const PROFILE_NAME_KEY = "remindo_profile_name";
-const PROFILE_HANDLE_KEY = "remindo_profile_handle";
 
 declare global {
   interface Window {
@@ -31,25 +27,18 @@ declare global {
       replaceAutomations(raw: string): string;
       getWeatherSettings(): string;
       saveWeatherSettings(raw: string): string;
-      getVoiceSettings(): string;
-      saveVoiceSettings(raw: string): string;
       requestIncomingCall(title: string, spokenMessage: string): boolean;
       testWeatherCall(city: string): boolean;
-      openCallingAccounts(): boolean;
-      registerCallingAccount(): boolean;
       isCallingAccountEnabled(): boolean;
       getRequiredPermissionStatus(): string;
       requestNotificationPermission(): boolean;
       requestPhoneStatePermission(): boolean;
       openExactAlarmPermissionSettings(): boolean;
       openCallingAccountSetup(): boolean;
-      openVoicePicker(): boolean;
       speakText(text: string, rate: number, pitch: number, utteranceId: string): boolean;
       stopSpeech(): void;
       getUserAccount?(): string;
       saveUserAccount?(raw: string): string;
-      getProfileImage?(): string;
-      saveProfileImage?(dataUrl: string): string;
     };
   }
 }
@@ -329,23 +318,6 @@ export const WeatherSettingsStore = {
   },
 };
 
-export const VoiceSettingsStore = {
-  get(): VoiceSettings {
-    const parsed = typeof window !== "undefined" && window.RemindoNative
-      ? nativeJson<Partial<VoiceSettings>>(() => window.RemindoNative!.getVoiceSettings(), {})
-      : safeParse<Partial<VoiceSettings>>(localStorage.getItem(VOICE_KEY), {});
-    return {
-      voiceName: parsed.voiceName ?? null,
-      voiceLabel: String(parsed.voiceLabel ?? "Automatic device voice"),
-    };
-  },
-
-  save(settings: VoiceSettings): void {
-    if (isNativeAndroid()) window.RemindoNative!.saveVoiceSettings(JSON.stringify(settings));
-    else localStorage.setItem(VOICE_KEY, JSON.stringify(settings));
-  },
-};
-
 export interface RequiredPermissionStatus {
   notifications: boolean;
   exactAlarms: boolean;
@@ -375,29 +347,6 @@ export const RequiredPermissionsStore = {
   },
   openCallingAccountSetup(): void {
     window.RemindoNative?.openCallingAccountSetup();
-  },
-};
-
-export const CallingAccountStore = {
-  isRegistered(): boolean {
-    if (isNativeAndroid()) {
-      try {
-        return window.RemindoNative!.isCallingAccountEnabled();
-      } catch {
-        // A device may restrict Telecom account-status queries.
-        // Settings must still render when that status is unavailable.
-        return false;
-      }
-    }
-    try {
-      return localStorage.getItem(CALL_ALERT_ENABLED_KEY) === "true";
-    } catch {
-      return false;
-    }
-  },
-
-  setRegistered(enabled: boolean): void {
-    localStorage.setItem(CALL_ALERT_ENABLED_KEY, enabled ? "true" : "false");
   },
 };
 
@@ -592,48 +541,7 @@ export const UserAccountStore = {
     } else {
       localStorage.setItem(USER_ACCOUNT_KEY, serialized);
     }
-    try {
-      if (!localStorage.getItem(PROFILE_NAME_KEY)) {
-        localStorage.setItem(PROFILE_NAME_KEY, record.firstName);
-      }
-      if (!localStorage.getItem(PROFILE_HANDLE_KEY)) {
-        localStorage.setItem(PROFILE_HANDLE_KEY, record.email);
-      }
-      window.dispatchEvent(new Event("remindo-profile-updated"));
-    } catch {
-      // Profile display cache is optional; the native account record is authoritative.
-    }
     return record;
   },
 };
 
-
-const PROFILE_IMAGE_KEY = "remindo_profile_image";
-
-export const ProfileImageStore = {
-  get(): string {
-    if (isNativeAndroid() && window.RemindoNative?.getProfileImage) {
-      return window.RemindoNative.getProfileImage() || "";
-    }
-    try {
-      return localStorage.getItem(PROFILE_IMAGE_KEY) || "";
-    } catch {
-      return "";
-    }
-  },
-
-  save(dataUrl: string): void {
-    if (!dataUrl.startsWith("data:image/jpeg;base64,") || dataUrl.length > 1_000_000) {
-      throw new Error("Invalid or oversized profile photo.");
-    }
-    if (isNativeAndroid()) {
-      if (!window.RemindoNative?.saveProfileImage) {
-        throw new Error("Secure profile photo storage is unavailable.");
-      }
-      const result = window.RemindoNative.saveProfileImage(dataUrl);
-      if (result !== "saved") throw new Error("Profile photo could not be saved.");
-    } else {
-      localStorage.setItem(PROFILE_IMAGE_KEY, dataUrl);
-    }
-  },
-};
