@@ -112,7 +112,9 @@ class ReminderConnectionService : ConnectionService() {
                                         .thenByDescending { it.locale.country == "IN" }
                                         .thenBy { it.name }
                                 )
-                            val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName && hasMaleVoiceHint(it.name) }
+                            // Use the exact voice selected by the user in Settings.
+                            // Device voice IDs do not consistently expose gender in their names.
+                            val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName }
                                 ?: englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
                                 ?: englishVoices.firstOrNull()
                             if (selectedVoice != null) {
