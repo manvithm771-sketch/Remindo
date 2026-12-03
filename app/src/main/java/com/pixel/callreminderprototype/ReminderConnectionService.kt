@@ -85,91 +85,30 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             private fun initializeReminderTts() {
-                try {
-                    val tts = TextToSpeech(this@ReminderConnectionService) { status ->
-                        if (connectionEnded) {
-                            reminderTts?.shutdown()
-                            reminderTts = null
-                            return@TextToSpeech
+                ReminderTtsPreloader.prepare(this@ReminderConnectionService) { engine ->
+                    if (connectionEnded) return@prepare
+                    reminderTts = engine
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            Log.i(TAG, "Android TextToSpeech reminder playback started")
                         }
-                        if (status != TextToSpeech.SUCCESS) {
-                            Log.e(TAG, "Android TextToSpeech initialization failed: status=$status")
-                            return@TextToSpeech
+                        override fun onDone(utteranceId: String?) {
+                            Log.i(TAG, "Android TextToSpeech reminder playback completed")
+                            restoreCallVolume()
                         }
-                        val engine = reminderTts ?: return@TextToSpeech
-                        try {
-                            engine.setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                    .build()
-                            )
-                            val englishVoices = engine.voices.orEmpty()
-                                .filter { it.locale.language == "en" }
-                                .sortedWith(
-                                    compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
-                                        .thenByDescending { !it.isNetworkConnectionRequired }
-                                        .thenByDescending { it.quality }
-                                        .thenByDescending { it.locale.country == "IN" }
-                                        .thenBy { it.name }
-                                )
-                            // Automatically choose an installed English male voice.
-                            // No user-selected voice override is used.
-                            val selectedVoice = englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
-                            if (selectedVoice != null) {
-                                engine.voice = selectedVoice
-                                engine.setLanguage(selectedVoice.locale)
-                                Log.i(TAG, "Android TextToSpeech selected voice=${selectedVoice.name}")
-                            } else {
-                                val languageResult = engine.setLanguage(Locale("en", "IN"))
-                                if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
-                                    languageResult == TextToSpeech.LANG_NOT_SUPPORTED
-                                ) {
-                                    val fallbackResult = engine.setLanguage(Locale.ENGLISH)
-                                    Log.i(TAG, "Android TextToSpeech English fallback language result=$fallbackResult")
-                                }
-                                // Android does not expose a universal voice-gender field.
-                                // If no male-labelled voice is installed, use a lower-pitch
-                                // system fallback rather than silently claiming a male voice.
-                                engine.setPitch(0.88f)
-                                Log.w(TAG, "No installed English male voice was identified; using lowered-pitch system fallback")
-                            }
-                            engine.setSpeechRate(0.96f)
-                            if (selectedVoice != null) engine.setPitch(1.0f)
-                            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                                override fun onStart(utteranceId: String?) {
-                                    Log.i(TAG, "Android TextToSpeech reminder playback started")
-                                }
-                                override fun onDone(utteranceId: String?) {
-                                    Log.i(TAG, "Android TextToSpeech reminder playback completed")
-                                    restoreCallVolume()
-                                    reminderTts?.shutdown()
-                                    reminderTts = null
-                                }
-                                @Deprecated("Deprecated in Java")
-                                override fun onError(utteranceId: String?) {
-                                    Log.e(TAG, "Android TextToSpeech reminder playback failed")
-                                    restoreCallVolume()
-                                    reminderTts?.shutdown()
-                                    reminderTts = null
-                                }
-                                override fun onError(utteranceId: String?, errorCode: Int) {
-                                    Log.e(TAG, "Android TextToSpeech reminder playback failed: error=$errorCode")
-                                    restoreCallVolume()
-                                    reminderTts?.shutdown()
-                                    reminderTts = null
-                                }
-                            })
-                            reminderTtsReady = true
-                            Log.i(TAG, "Android TextToSpeech is ready before call answer")
-                            startReminderSpeechIfReady()
-                        } catch (error: Exception) {
-                            Log.e(TAG, "Android TextToSpeech setup failed", error)
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            Log.e(TAG, "Android TextToSpeech reminder playback failed")
+                            restoreCallVolume()
                         }
-                    }
-                    reminderTts = tts
-                } catch (error: Exception) {
-                    Log.e(TAG, "Could not create Android TextToSpeech engine", error)
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            Log.e(TAG, "Android TextToSpeech reminder playback failed: error=$errorCode")
+                            restoreCallVolume()
+                        }
+                    })
+                    reminderTtsReady = true
+                    Log.i(TAG, "Shared Android TTS engine ready for this reminder connection")
+                    startReminderSpeechIfReady()
                 }
             }
 
@@ -246,7 +185,6 @@ class ReminderConnectionService : ConnectionService() {
                 connectionEnded = true
                 mainHandler.removeCallbacksAndMessages(null)
                 reminderTts?.stop()
-                reminderTts?.shutdown()
                 reminderTts = null
                 restoreCallVolume()
             }
