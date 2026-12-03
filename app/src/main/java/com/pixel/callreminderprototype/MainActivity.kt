@@ -26,6 +26,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.util.Log
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
