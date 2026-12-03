@@ -1,5 +1,3 @@
-import { VoiceSettingsStore } from "./storage";
-
 type NativeSpeechCallbacks = {
   onStart?: () => void;
   onEnd?: () => void;
@@ -83,12 +81,6 @@ export function getEnglishVoices(): EnglishVoiceOption[] {
 export function resolveSelectedVoice(): SpeechSynthesisVoice | null {
   const options = getEnglishVoices();
   if (options.length === 0) return null;
-
-  const saved = VoiceSettingsStore.get();
-  if (saved.voiceName) {
-    const matched = options.find((opt) => opt.voice.name === saved.voiceName);
-    if (matched) return matched.voice;
-  }
 
   const enInLocal = options.find(
     (opt) => opt.isLocal && opt.voice.lang.toLowerCase().startsWith("en-in")
