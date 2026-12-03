@@ -63,22 +63,25 @@ class ReminderConnectionService : ConnectionService() {
                 setCallerDisplayName(callerName, TelecomManager.PRESENTATION_ALLOWED)
                 setAudioModeIsVoip(true)
                 Log.i(TAG, "Requested Telecom VoIP audio mode for reminder connection")
-                setRinging()
-                // Initialize TTS while ringing to avoid adding engine startup
-                // time after the user answers the reminder call.
+                // Start Android TTS initialization before exposing the incoming-call
+                // UI. This gives the engine the maximum available head start.
                 initializeReminderTts()
+                setRinging()
             }
 
             override fun onAnswer() {
                 if (answerHandled || connectionEnded) return
                 answerHandled = true
                 answeredAtMs = System.currentTimeMillis()
-                Log.i(TAG, "Reminder answered; scheduling Android TextToSpeech announcement")
+                val speechDeadline = android.os.SystemClock.elapsedRealtime() + 1_000L
+                Log.i(TAG, "Reminder answered; reminder speech scheduled for exactly 1000ms after answer")
                 setActive()
-                mainHandler.postDelayed({
+                mainHandler.postAtTime({
                     answerDelayElapsed = true
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - (speechDeadline - 1_000L)
+                    Log.i(TAG, "One-second post-answer delay elapsed; TTS ready=$reminderTtsReady, elapsed=${elapsed}ms")
                     startReminderSpeechIfReady()
-                }, 1_000L)
+                }, speechDeadline)
             }
 
             private fun initializeReminderTts() {
