@@ -17,16 +17,24 @@ object ReminderTtsPreloader {
     @Volatile private var engine: TextToSpeech? = null
     @Volatile private var ready = false
     private var initializing = false
-    private val callbacks = mutableListOf<(TextToSpeech) -> Unit>()
+    private data class PendingCallback(
+        val onReady: ((TextToSpeech) -> Unit)?,
+        val onFailure: (() -> Unit)?
+    )
+    private val callbacks = mutableListOf<PendingCallback>()
 
-    fun prepare(context: Context, onReady: ((TextToSpeech) -> Unit)? = null) {
+    fun prepare(
+        context: Context,
+        onReady: ((TextToSpeech) -> Unit)? = null,
+        onFailure: (() -> Unit)? = null
+    ) {
         var existing: TextToSpeech? = null
         var shouldInitialize = false
         synchronized(this) {
             if (ready) {
                 existing = engine
             } else {
-                if (onReady != null) callbacks.add(onReady)
+                if (onReady != null || onFailure != null) callbacks.add(PendingCallback(onReady, onFailure))
                 if (!initializing) {
                     initializing = true
                     shouldInitialize = true
@@ -43,20 +51,14 @@ object ReminderTtsPreloader {
             val created = TextToSpeech(context.applicationContext) { status ->
                 if (status != TextToSpeech.SUCCESS) {
                     Log.e(TAG, "Android TTS initialization failed: status=$status")
-                    synchronized(this) {
-                        initializing = false
-                        callbacks.clear()
-                    }
+                    failInitialization("Android TTS initialization failed: status=$status")
                     return@TextToSpeech
                 }
                 try {
                     Handler(Looper.getMainLooper()).post { createdEngineSetup() }
                 } catch (error: Exception) {
                     Log.e(TAG, "Android TTS warm-up configuration failed", error)
-                    synchronized(this) {
-                        initializing = false
-                        callbacks.clear()
-                    }
+                    failInitialization("Android TTS warm-up configuration failed: ${error.message}")
                 }
             }
             synchronized(this) {
@@ -64,16 +66,33 @@ object ReminderTtsPreloader {
             }
         } catch (error: Exception) {
             Log.e(TAG, "Could not create Android TTS engine", error)
-            synchronized(this) {
-                initializing = false
-                callbacks.clear()
+            failInitialization("Could not create Android TTS engine: ${error.message}")
+        }
+    }
+
+    private fun failInitialization(reason: String) {
+        val failedCallbacks: List<PendingCallback>
+        synchronized(this) {
+            initializing = false
+            ready = false
+            engine = null
+            failedCallbacks = callbacks.toList()
+            callbacks.clear()
+        }
+        Log.e(TAG, reason)
+        failedCallbacks.forEach { callback ->
+            try { callback.onFailure?.invoke() } catch (error: Exception) {
+                Log.e(TAG, "TTS failure callback failed", error)
             }
         }
     }
 
     // Called after the asynchronous engine constructor has assigned engine.
     private fun createdEngineSetup() {
-        val tts = engine ?: return
+        val tts = engine ?: run {
+            failInitialization("Android TTS engine disappeared during setup")
+            return
+        }
         tts.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -114,7 +133,7 @@ object ReminderTtsPreloader {
         }
         tts.setSpeechRate(0.96f)
 
-        val readyCallbacks: List<(TextToSpeech) -> Unit>
+        val readyCallbacks: List<PendingCallback>
         synchronized(this) {
             ready = true
             initializing = false
@@ -123,7 +142,7 @@ object ReminderTtsPreloader {
         }
         Log.i(TAG, "Shared Android TTS engine is ready; maleVoiceSelected=${selectedMaleVoice != null}")
         readyCallbacks.forEach { callback ->
-            try { callback(tts) } catch (error: Exception) {
+            try { callback.onReady?.invoke(tts) } catch (error: Exception) {
                 Log.e(TAG, "TTS ready callback failed", error)
             }
         }
