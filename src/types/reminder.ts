@@ -37,11 +37,6 @@ export interface WeatherSettings {
   enabled: boolean;
 }
 
-export interface VoiceSettings {
-  voiceName: string | null;
-  voiceLabel: string;
-}
-
 export interface TodoItem {
   id: string;
   title: string;
@@ -57,13 +52,6 @@ export type TabId = "reminder" | "automation" | "todo";
 export type ActiveScreen =
   | { kind: "home" }
   | { kind: "reminders-calendar" }
-  | { kind: "settings" }
-  | { kind: "general-settings" }
-  | { kind: "weather-settings" }
-  | { kind: "voice-settings" }
-  | { kind: "calling-setup" }
-  | { kind: "privacy" }
-  | { kind: "about" }
   | { kind: "reminders" }
   | { kind: "detail"; item: ReminderItem; index: number }
   | { kind: "editor"; item: ReminderItem | null }
