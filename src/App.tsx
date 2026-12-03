@@ -13,7 +13,6 @@ import {
   ReminderStore,
   TodoStore,
   WeatherSettingsStore,
-  VoiceSettingsStore,
   RequiredPermissionsStore,
   type RequiredPermissionStatus,
 } from "./services/storage";
@@ -37,7 +36,6 @@ import { IncomingCallOverlay } from "./components/IncomingCallOverlay";
 import { OnboardingAccountView } from "./components/OnboardingAccountView";
 import { UserAccountStore } from "./services/storage";
 import { PermissionsOnboardingView } from "./components/PermissionsOnboardingView";
-import { SettingsView } from "./components/SettingsView";
 
 function resolveTab(screen: ActiveScreen): TabId {
   if (
@@ -69,14 +67,6 @@ export function App() {
     // Keep the Android status-bar strip the same colour as the active page.
     // These are the actual top-edge colours of the mint pages; all other
     // Remindo screens use the app's tan background.
-    const darkSettingsScreens = [
-      "settings",
-      "general-settings",
-      "weather-settings",
-      "voice-settings",
-      "calling-setup",
-      "about",
-    ];
     const statusBarColor =
       screen.kind === "reminders-calendar" || screen.kind === "todo-calendar"
         ? "#080809"
@@ -84,11 +74,7 @@ export function App() {
         ? "#D9F0E5"
         : screen.kind === "weather-report"
           ? "#F5FAF7"
-          : screen.kind === "privacy"
-            ? "#111114"
-            : darkSettingsScreens.includes(screen.kind)
-              ? "#0F0F10"
-              : "#FADFB6";
+          : "#FADFB6";
     window.RemindoNative.setStatusBarBackground(statusBarColor);
   }, [screen]);
 
@@ -108,7 +94,6 @@ export function App() {
   const [weatherSettings, setWeatherSettings] = useState<WeatherSettings>(() =>
     WeatherSettingsStore.get()
   );
-  const [voiceSettings, setVoiceSettings] = useState(() => VoiceSettingsStore.get());
   const [activeCall, setActiveCall] = useState<IncomingCallPayload | null>(
     null
   );
@@ -198,14 +183,7 @@ export function App() {
     screen.kind !== "weather-report" &&
     screen.kind !== "add-weather" &&
     screen.kind !== "automation-editor" &&
-    screen.kind !== "automation-item-editor" &&
-    screen.kind !== "settings" &&
-    screen.kind !== "general-settings" &&
-    screen.kind !== "weather-settings" &&
-    screen.kind !== "voice-settings" &&
-    screen.kind !== "calling-setup" &&
-    screen.kind !== "privacy" &&
-    screen.kind !== "about";
+    screen.kind !== "automation-item-editor";
 
   const handleSelectTab = (tab: TabId) => {
     if (tab === "reminder") setScreen({ kind: "home" });
@@ -365,33 +343,6 @@ export function App() {
             setScreen({ kind: "automation-editor", presetKind })
           }
           onOpenWeather={() => setScreen({ kind: "weather-report" })}
-        />
-      )}
-
-      {(screen.kind === "settings" ||
-        screen.kind === "general-settings" ||
-        screen.kind === "weather-settings" ||
-        screen.kind === "voice-settings" ||
-        screen.kind === "calling-setup" ||
-        screen.kind === "privacy" ||
-        screen.kind === "about") && (
-        <SettingsView
-          screen={screen}
-          weatherSettings={weatherSettings}
-          voiceSettings={voiceSettings}
-          onNavigate={setScreen}
-          onSaveWeather={(next) => {
-            WeatherSettingsStore.save(next);
-            setWeatherSettings(next);
-          }}
-          onSaveVoice={(next) => {
-            VoiceSettingsStore.save(next);
-            setVoiceSettings(next);
-          }}
-          onTriggerCall={handleTriggerCall}
-          onToast={showToast}
-          accountName={userAccount.firstName}
-          accountEmail={userAccount.email}
         />
       )}
 
