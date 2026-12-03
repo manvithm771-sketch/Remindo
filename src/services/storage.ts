@@ -11,7 +11,6 @@ const REMINDERS_KEY = "pixel_call_reminders_items";
 const AUTOMATIONS_KEY = "pixel_daily_automations_items";
 const TODOS_KEY = "pixel_call_todo_items";
 const WEATHER_KEY = "call_reminder_weather_prefs";
-const CALL_ALERT_ENABLED_KEY = "call_reminder_web_account_enabled";
 const USER_ACCOUNT_KEY = "remindo_user_account";
 
 declare global {
