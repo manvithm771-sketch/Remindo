@@ -85,31 +85,84 @@ class ReminderConnectionService : ConnectionService() {
             }
 
             private fun initializeReminderTts() {
-                ReminderTtsPreloader.prepare(this@ReminderConnectionService) { engine ->
-                    if (connectionEnded) return@prepare
-                    reminderTts = engine
-                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {
-                            Log.i(TAG, "Android TextToSpeech reminder playback started")
+                ReminderTtsPreloader.prepare(
+                    this@ReminderConnectionService,
+                    onReady = { engine -> attachReminderTts(engine) },
+                    onFailure = {
+                        Log.e(TAG, "Shared TTS initialization failed; creating a connection-local fallback engine")
+                        initializeFallbackReminderTts()
+                    }
+                )
+            }
+
+            private fun initializeFallbackReminderTts() {
+                try {
+                    TextToSpeech(this@ReminderConnectionService.applicationContext) { status ->
+                        if (connectionEnded) return@TextToSpeech
+                        if (status != TextToSpeech.SUCCESS) {
+                            Log.e(TAG, "Connection-local Android TTS fallback also failed: status=$status")
+                            return@TextToSpeech
                         }
-                        override fun onDone(utteranceId: String?) {
-                            Log.i(TAG, "Android TextToSpeech reminder playback completed")
-                            restoreCallVolume()
+                        val fallback = fallbackTtsEngine
+                        if (fallback == null) {
+                            Log.e(TAG, "Connection-local Android TTS fallback engine was not retained")
+                            return@TextToSpeech
                         }
-                        @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) {
-                            Log.e(TAG, "Android TextToSpeech reminder playback failed")
-                            restoreCallVolume()
+                        try {
+                            fallback.setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
+                            val languageResult = fallback.setLanguage(Locale("en", "IN"))
+                            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+                                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                            ) {
+                                fallback.setLanguage(Locale.ENGLISH)
+                            }
+                            fallback.setPitch(0.88f)
+                            fallback.setSpeechRate(0.96f)
+                            attachReminderTts(fallback)
+                            Log.i(TAG, "Connection-local Android TTS fallback is ready")
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Could not configure connection-local TTS fallback", error)
                         }
-                        override fun onError(utteranceId: String?, errorCode: Int) {
-                            Log.e(TAG, "Android TextToSpeech reminder playback failed: error=$errorCode")
-                            restoreCallVolume()
-                        }
-                    })
-                    reminderTtsReady = true
-                    Log.i(TAG, "Shared Android TTS engine ready for this reminder connection")
-                    startReminderSpeechIfReady()
+                    }.also { fallbackTtsEngine = it }
+                } catch (error: Exception) {
+                    Log.e(TAG, "Could not create connection-local Android TTS fallback", error)
                 }
+            }
+
+            private var fallbackTtsEngine: TextToSpeech? = null
+
+            private fun attachReminderTts(engine: TextToSpeech) {
+                if (connectionEnded) {
+                    if (engine === fallbackTtsEngine) engine.shutdown()
+                    return
+                }
+                reminderTts = engine
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        Log.i(TAG, "Android TextToSpeech reminder playback started")
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        Log.i(TAG, "Android TextToSpeech reminder playback completed")
+                        restoreCallVolume()
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        Log.e(TAG, "Android TextToSpeech reminder playback failed")
+                        restoreCallVolume()
+                    }
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        Log.e(TAG, "Android TextToSpeech reminder playback failed: error=$errorCode")
+                        restoreCallVolume()
+                    }
+                })
+                reminderTtsReady = true
+                Log.i(TAG, "Android TTS engine ready for this reminder connection")
+                startReminderSpeechIfReady()
             }
 
             private fun startReminderSpeechIfReady() {
@@ -186,6 +239,8 @@ class ReminderConnectionService : ConnectionService() {
                 mainHandler.removeCallbacksAndMessages(null)
                 reminderTts?.stop()
                 reminderTts = null
+                fallbackTtsEngine?.shutdown()
+                fallbackTtsEngine = null
                 restoreCallVolume()
             }
 
