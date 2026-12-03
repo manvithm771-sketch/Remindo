@@ -34,32 +34,52 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 // Keep every reminder in the calendar; the Telecom connection records completion.
                 putString(ReminderConnectionService.EXTRA_REMINDER_ID, id)
             }
-            ReminderNotification.show(
-                context,
-                title,
-                reminderText,
-                "reminder:$id"
-            )
-            // Warm Android TTS before Telecom presents the incoming reminder call.
-            // The connection service reuses this same engine after the user answers.
-            ReminderTtsPreloader.prepare(context)
-            context.getSystemService(TelecomManager::class.java)
-                .addNewIncomingCall(handle, extras)
+            // Keep this broadcast alive while the shared TTS engine warms up.
+            // Only show the incoming call after TTS is ready, so answering it
+            // can be followed by the requested one-second delay without waiting
+            // for engine initialization to finish.
+            val pendingResult = goAsync()
+            val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+            val fallbackHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
-            // Hide a one-time reminder from the Normal Reminder page as soon
-            // as Android accepts the incoming call. Keep its stored record
-            // for the Remindo Calendar and completion tracking.
-            if (repeat != "Daily" && repeat != "Weekly") {
-                ReminderStore.hideFromHome(context, id)
+            fun presentIncomingCall() {
+                if (!completed.compareAndSet(false, true)) return
+                fallbackHandler.removeCallbacksAndMessages(null)
+                try {
+                    ReminderNotification.show(
+                        context,
+                        title,
+                        reminderText,
+                        "reminder:$id"
+                    )
+                    context.getSystemService(TelecomManager::class.java)
+                        .addNewIncomingCall(handle, extras)
+
+                    // Hide a one-time reminder from the Normal Reminder page as soon
+                    // as Android accepts the incoming call. Keep its stored record
+                    // for the Remindo Calendar and completion tracking.
+                    if (repeat != "Daily" && repeat != "Weekly") {
+                        ReminderStore.hideFromHome(context, id)
+                    }
+
+                    // Recurring reminders keep their existing schedule.
+                    if (repeat == "Daily" || repeat == "Weekly") {
+                        ReminderStore.all(context).firstOrNull { it.id == id }?.let {
+                            ReminderStore.schedule(context, it)
+                        }
+                    }
+                } catch (error: Exception) {
+                    Log.e("ReminderAlarm", "Could not request reminder call", error)
+                } finally {
+                    pendingResult.finish()
+                }
             }
 
-            // Recurring reminders keep their existing schedule. One-time
-            // reminders are deliberately retained until the user answers
-            // or declines the reminder call.
-            if (repeat == "Daily" || repeat == "Weekly") {
-                ReminderStore.all(context).firstOrNull { it.id == id }?.let {
-                    ReminderStore.schedule(context, it)
-                }
+            // Safety fallback: do not suppress a reminder call indefinitely if
+            // Android's TTS provider fails to initialize.
+            fallbackHandler.postDelayed({ presentIncomingCall() }, 8_000L)
+            ReminderTtsPreloader.prepare(context) {
+                presentIncomingCall()
             }
         } catch (error: Exception) {
             Log.e("ReminderAlarm", "Could not request reminder call", error)
