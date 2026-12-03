@@ -2,6 +2,7 @@ package com.pixel.callreminderprototype
 
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.AudioFocusRequest
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Connection
@@ -58,6 +59,7 @@ class ReminderConnectionService : ConnectionService() {
             private var reminderSpeechStarted = false
             private val audioManager = getSystemService(AudioManager::class.java)
             private var previousAnnouncementVolume: Int? = null
+            private var announcementAudioFocus: AudioFocusRequest? = null
 
             init {
                 setCallerDisplayName(callerName, TelecomManager.PRESENTATION_ALLOWED)
@@ -111,8 +113,9 @@ class ReminderConnectionService : ConnectionService() {
                         try {
                             fallback.setAudioAttributes(
                                 AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
                                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .setLegacyStreamType(AudioManager.STREAM_MUSIC)
                                     .build()
                             )
                             val languageResult = fallback.setLanguage(Locale("en", "IN"))
@@ -202,12 +205,26 @@ class ReminderConnectionService : ConnectionService() {
 
             private fun raiseCallVolumeForAnnouncement() {
                 try {
+                    val attributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                    val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(attributes)
+                        .setAcceptsDelayedFocusGain(false)
+                        .setOnAudioFocusChangeListener { change ->
+                            Log.i(TAG, "Reminder speech audio focus changed: $change")
+                        }
+                        .build()
+                    announcementAudioFocus = focusRequest
+                    val focusResult = audioManager.requestAudioFocus(focusRequest)
+                    Log.i(TAG, "Reminder speech audio focus request result=$focusResult")
                     if (previousAnnouncementVolume == null) {
-                        previousAnnouncementVolume = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                        previousAnnouncementVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                     }
-                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, maximum, 0)
-                    Log.i(TAG, "Telecom audio mode=${audioManager.mode}; raised call volume to $maximum")
+                    val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maximum, 0)
+                    Log.i(TAG, "Telecom audio mode=${audioManager.mode}; raised media volume to $maximum")
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not raise in-call volume; using current phone volume", error)
                 }
@@ -216,12 +233,14 @@ class ReminderConnectionService : ConnectionService() {
             private fun restoreCallVolume() {
                 val previous = previousAnnouncementVolume ?: return
                 try {
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
                     Log.i(TAG, "Restored previous call volume")
                 } catch (error: Exception) {
                     Log.w(TAG, "Could not restore previous call volume", error)
                 } finally {
                     previousAnnouncementVolume = null
+                    announcementAudioFocus?.let { audioManager.abandonAudioFocusRequest(it) }
+                    announcementAudioFocus = null
                 }
             }
 
