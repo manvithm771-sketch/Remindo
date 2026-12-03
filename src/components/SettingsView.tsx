@@ -376,21 +376,12 @@ export function SettingsView({
             <p className="text-xs font-semibold tracking-wide text-[#8E8E93]">CURRENT VOICE</p>
             <p className="mt-2 text-base font-semibold text-white">{voiceLabel}</p>
             <p className="mt-2 text-xs leading-relaxed text-[#8E8E93]">
-              Voice choices come from your phone's installed offline text-to-speech voices.
-              Remindo uses the same selected voice for reminder calls and native spoken prompts.
-              Voice gender and naturalness depend on the voice data installed on your phone, so preview before saving.
+              Remindo automatically selects an available male English voice from Android Text-to-Speech.
+              No voice selection is required in Remindo. If your phone has no male English voice installed,
+              add one through your Android system Text-to-speech settings.
             </p>
           </section>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.RemindoNative) window.RemindoNative.openVoicePicker();
-              else onToast("Voice selection is available in the Android app.");
-            }}
-            className="mt-4 min-h-[50px] w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-[#111112]"
-          >
-            Choose and preview voices
-          </button>
+
         </main>
       </div>
     );
