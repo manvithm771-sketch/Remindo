@@ -95,8 +95,9 @@ object ReminderTtsPreloader {
         }
         tts.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .setLegacyStreamType(android.media.AudioManager.STREAM_MUSIC)
                 .build()
         )
 
