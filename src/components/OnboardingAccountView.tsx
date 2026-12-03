@@ -56,9 +56,18 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
     setError("");
     setIsSubmitting(true);
     try {
-      // Apps Script accepts this simple text/plain POST without a browser CORS preflight.
-      // Its response is opaque in no-cors mode, so successful delivery must be verified in the Sheet.
-      await fetch(REGISTRATION_ENDPOINT, {
+      // Save the account on this phone immediately. Google Sheets is a
+      // background registration copy and must never block account creation.
+      onComplete({
+        firstName: trimmedName,
+        phoneNumber: trimmedPhone,
+        email: trimmedEmail,
+        city: trimmedCity,
+      });
+
+      // Apps Script accepts this simple text/plain POST without a CORS preflight.
+      // no-cors responses are opaque; send it in the background without waiting.
+      void fetch(REGISTRATION_ENDPOINT, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
@@ -68,17 +77,12 @@ export function OnboardingAccountView({ onComplete }: OnboardingAccountViewProps
           phone: trimmedPhone,
           city: trimmedCity,
         }),
+      }).catch(() => {
+        // Local account creation has already succeeded; a Sheet/network failure
+        // must not prevent the user from entering the app.
       });
-
-      onComplete({
-        firstName: trimmedName,
-        phoneNumber: trimmedPhone,
-        email: trimmedEmail,
-        city: trimmedCity,
-      });
-    } catch {
-      setError("Registration could not be sent. Check your internet connection and try again.");
-    } finally {
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Your account could not be saved. Please try again.");
       setIsSubmitting(false);
     }
   };
