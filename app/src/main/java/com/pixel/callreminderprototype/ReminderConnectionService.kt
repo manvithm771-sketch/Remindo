@@ -101,8 +101,6 @@ class ReminderConnectionService : ConnectionService() {
                                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                                     .build()
                             )
-                            val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-                            val savedVoiceName = prefs.getString("english_voice_name", null)
                             val englishVoices = engine.voices.orEmpty()
                                 .filter { it.locale.language == "en" }
                                 .sortedWith(
@@ -112,11 +110,9 @@ class ReminderConnectionService : ConnectionService() {
                                         .thenByDescending { it.locale.country == "IN" }
                                         .thenBy { it.name }
                                 )
-                            // Use the exact voice selected by the user in Settings.
-                            // Device voice IDs do not consistently expose gender in their names.
-                            val selectedVoice = englishVoices.firstOrNull { it.name == savedVoiceName }
-                                ?: englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
-                                ?: englishVoices.firstOrNull()
+                            // Automatically choose an installed English male voice.
+                            // No user-selected voice override is used.
+                            val selectedVoice = englishVoices.firstOrNull { hasMaleVoiceHint(it.name) }
                             if (selectedVoice != null) {
                                 engine.voice = selectedVoice
                                 engine.setLanguage(selectedVoice.locale)
@@ -129,9 +125,14 @@ class ReminderConnectionService : ConnectionService() {
                                     val fallbackResult = engine.setLanguage(Locale.ENGLISH)
                                     Log.i(TAG, "Android TextToSpeech English fallback language result=$fallbackResult")
                                 }
+                                // Android does not expose a universal voice-gender field.
+                                // If no male-labelled voice is installed, use a lower-pitch
+                                // system fallback rather than silently claiming a male voice.
+                                engine.setPitch(0.88f)
+                                Log.w(TAG, "No installed English male voice was identified; using lowered-pitch system fallback")
                             }
                             engine.setSpeechRate(0.96f)
-                            engine.setPitch(1.0f)
+                            if (selectedVoice != null) engine.setPitch(1.0f)
                             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                                 override fun onStart(utteranceId: String?) {
                                     Log.i(TAG, "Android TextToSpeech reminder playback started")
