@@ -369,7 +369,9 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
         val savedName = prefs.getString("english_voice_name", null)
         val voices = orderedOfflineEnglishVoices(engine)
-        val selected = voices.firstOrNull { it.name == savedName && hasMaleVoiceHint(it.name) }
+        // Preserve the exact voice explicitly selected by the user. Do not
+        // reject it just because the device's voice ID lacks a "male" hint.
+        val selected = voices.firstOrNull { it.name == savedName }
             ?: voices.firstOrNull { hasMaleVoiceHint(it.name) }
             ?: voices.firstOrNull()
         if (selected != null) {
@@ -486,7 +488,7 @@ class MainActivity : Activity() {
 
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
         val savedName = prefs.getString("english_voice_name", null)
-        var selectedIndex = voices.indexOfFirst { it.name == savedName && hasMaleVoiceHint(it.name) }
+        var selectedIndex = voices.indexOfFirst { it.name == savedName }
             .let { if (it >= 0) it else voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }.let { male -> if (male >= 0) male else 0 } }
         val labels = voices.map { voice ->
             val locale = voice.locale.getDisplayName(Locale.getDefault())
