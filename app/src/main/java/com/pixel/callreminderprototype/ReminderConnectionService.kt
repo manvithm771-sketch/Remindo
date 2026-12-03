@@ -75,15 +75,16 @@ class ReminderConnectionService : ConnectionService() {
                 if (answerHandled || connectionEnded) return
                 answerHandled = true
                 answeredAtMs = System.currentTimeMillis()
-                val speechDeadline = android.os.SystemClock.elapsedRealtime() + 1_000L
-                Log.i(TAG, "Reminder answered; reminder speech scheduled for exactly 1000ms after answer")
+                Log.i(TAG, "Reminder answered; reminder speech scheduled 1000ms after answer")
                 setActive()
-                mainHandler.postAtTime({
+                // Handler.postAtTime() requires SystemClock.uptimeMillis(), not
+                // elapsedRealtime(). Mixing those clock domains can schedule
+                // speech hours late after device sleep, leaving answered calls silent.
+                mainHandler.postDelayed({
                     answerDelayElapsed = true
-                    val elapsed = android.os.SystemClock.elapsedRealtime() - (speechDeadline - 1_000L)
-                    Log.i(TAG, "One-second post-answer delay elapsed; TTS ready=$reminderTtsReady, elapsed=${elapsed}ms")
+                    Log.i(TAG, "One-second post-answer delay elapsed; TTS ready=$reminderTtsReady")
                     startReminderSpeechIfReady()
-                }, speechDeadline)
+                }, 1_000L)
             }
 
             private fun initializeReminderTts() {
@@ -153,6 +154,10 @@ class ReminderConnectionService : ConnectionService() {
                         Log.i(TAG, "Android TextToSpeech reminder playback completed")
                         restoreCallVolume()
                     }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                        Log.e(TAG, "Android TextToSpeech reminder playback stopped; interrupted=$interrupted")
+                        restoreCallVolume()
+                    }
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
                         Log.e(TAG, "Android TextToSpeech reminder playback failed")
@@ -189,6 +194,7 @@ class ReminderConnectionService : ConnectionService() {
                     return
                 }
                 raiseCallVolumeForAnnouncement()
+                Log.i(TAG, "Submitting reminder speech to Android TTS; textLength=${spokenText.length}")
                 val result = engine.speak(
                     spokenText,
                     TextToSpeech.QUEUE_FLUSH,
