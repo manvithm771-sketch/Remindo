@@ -75,10 +75,12 @@ class MainActivity : Activity() {
             "call_reminder_managed_account"
         )
 
-        // Draw the tan app window behind the visible Android status bar on every screen.
+        // Keep the tan status-bar area, but use black behind the app content
+        // so no tan strip is exposed at the bottom edge in edge-to-edge screens.
         // Edge-to-edge must be configured at the Window level (targetSdk 35).
         val remindoTan = android.graphics.Color.rgb(250, 223, 182)
-        window.decorView.setBackgroundColor(remindoTan)
+        val remindoBlack = android.graphics.Color.rgb(15, 15, 16)
+        window.decorView.setBackgroundColor(remindoBlack)
         window.statusBarColor = remindoTan
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
         window.navigationBarColor = android.graphics.Color.rgb(15, 15, 16)
@@ -155,7 +157,7 @@ class MainActivity : Activity() {
             }
         }
         rootLayout = FrameLayout(this)
-        rootLayout.setBackgroundColor(android.graphics.Color.rgb(250, 223, 182))
+        rootLayout.setBackgroundColor(remindoBlack)
         rootLayout.addView(
             webView,
             FrameLayout.LayoutParams(
