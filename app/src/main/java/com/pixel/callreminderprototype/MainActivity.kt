@@ -2,8 +2,6 @@ package com.pixel.callreminderprototype
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
-import android.app.ProgressDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -28,11 +26,6 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import android.util.Log
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Button
-import android.view.Gravity
-import android.view.View
 import androidx.webkit.WebViewAssetLoader
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
