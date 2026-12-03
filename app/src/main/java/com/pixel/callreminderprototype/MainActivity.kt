@@ -366,19 +366,19 @@ class MainActivity : Activity() {
 
     private fun configureWebSpeechEngine() {
         val engine = webSpeechTts ?: return
-        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val savedName = prefs.getString("english_voice_name", null)
         val voices = orderedOfflineEnglishVoices(engine)
-        // Preserve the exact voice explicitly selected by the user. Do not
-        // reject it just because the device's voice ID lacks a "male" hint.
-        val selected = voices.firstOrNull { it.name == savedName }
-            ?: voices.firstOrNull { hasMaleVoiceHint(it.name) }
-            ?: voices.firstOrNull()
+        // Automatically choose an installed offline English male voice.
+        // No in-app voice selection or saved user override is used.
+        val selected = voices.firstOrNull { hasMaleVoiceHint(it.name) }
         if (selected != null) {
             engine.setLanguage(selected.locale)
             engine.voice = selected
         } else {
+            // No identifiable male English voice is installed. Keep Android's
+            // English default as a fallback, with a lower pitch.
             engine.setLanguage(Locale("en", "IN"))
+            engine.setPitch(0.88f)
+            Log.w("RemindoTTS", "No installed offline English male voice was identified; using lowered-pitch system fallback")
         }
         engine.setSpeechRate(0.96f)
         engine.setPitch(1.0f)
@@ -487,9 +487,8 @@ class MainActivity : Activity() {
         }
 
         val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        val savedName = prefs.getString("english_voice_name", null)
-        var selectedIndex = voices.indexOfFirst { it.name == savedName }
-            .let { if (it >= 0) it else voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }.let { male -> if (male >= 0) male else 0 } }
+        var selectedIndex = voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }
+            .let { if (it >= 0) it else 0 }
         val labels = voices.map { voice ->
             val locale = voice.locale.getDisplayName(Locale.getDefault())
             val network = if (voice.isNetworkConnectionRequired) " · Online" else " · Offline"
@@ -914,8 +913,8 @@ class MainActivity : Activity() {
         fun getVoiceSettings(): String {
             val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
             val voiceName = prefs.getString("english_voice_name", null)
-            return JSONObject().put("voiceName", voiceName ?: JSONObject.NULL)
-                .put("voiceLabel", prefs.getString("english_voice_label", "Automatic device voice") ?: "Automatic device voice")
+            return JSONObject().put("voiceName", JSONObject.NULL)
+                .put("voiceLabel", "Automatic male English voice")
                 .toString()
         }
 
