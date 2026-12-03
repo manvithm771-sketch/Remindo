@@ -381,7 +381,7 @@ class MainActivity : Activity() {
             Log.w("RemindoTTS", "No installed offline English male voice was identified; using lowered-pitch system fallback")
         }
         engine.setSpeechRate(0.96f)
-        engine.setPitch(1.0f)
+        if (selected != null) engine.setPitch(1.0f)
         engine.setAudioAttributes(
             android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
