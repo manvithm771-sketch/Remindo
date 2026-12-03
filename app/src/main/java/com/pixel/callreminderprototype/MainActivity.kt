@@ -468,77 +468,6 @@ class MainActivity : Activity() {
         runOnUiThread { webSpeechTts?.stop() }
     }
 
-    private fun showVoicePicker() {
-        val engine = webSpeechTts
-        if (engine == null || !webSpeechTtsReady) {
-            Toast.makeText(this, "Android Text-to-Speech is still initializing. Try again shortly.", Toast.LENGTH_LONG).show()
-            initializeWebSpeechEngine()
-            return
-        }
-
-        val voices = engine.voices
-            ?.filter { it.locale.language == "en" }
-            ?.sortedWith(
-                compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
-                    .thenByDescending { !it.isNetworkConnectionRequired }
-                    .thenByDescending { it.quality }
-                    .thenByDescending { it.locale.country == "IN" }
-                    .thenBy { it.name }
-            )
-            .orEmpty()
-        if (voices.isEmpty()) {
-            Toast.makeText(this, "No English voices are installed in Android Text-to-Speech. Install one in Android settings.", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-        var selectedIndex = voices.indexOfFirst { voice -> hasMaleVoiceHint(voice.name) }
-            .let { if (it >= 0) it else 0 }
-        val labels = voices.map { voice ->
-            val locale = voice.locale.getDisplayName(Locale.getDefault())
-            val network = if (voice.isNetworkConnectionRequired) " · Online" else " · Offline"
-            "${voice.name} ($locale)$network"
-        }.toTypedArray()
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Choose Android English voice")
-            .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
-            .setNeutralButton("Preview", null)
-            .setPositiveButton("Use voice", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                val voice = voices[selectedIndex]
-                engine.voice = voice
-                engine.setLanguage(voice.locale)
-                engine.setSpeechRate(0.96f)
-                engine.setPitch(1.0f)
-                engine.speak(
-                    "Hello. This is a preview of your selected Android Text-to-Speech voice.",
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "remindo-voice-preview"
-                )
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val voice = voices[selectedIndex]
-                prefs.edit()
-                    .putString("english_voice_name", voice.name)
-                    .putString("english_voice_label", labels[selectedIndex])
-                    .apply()
-                configureWebSpeechEngine()
-                dialog.dismiss()
-                webView.evaluateJavascript(
-                    "window.dispatchEvent(new Event('remindo-voice-updated'))", null
-                )
-                Toast.makeText(this, "Android Text-to-Speech voice selected", Toast.LENGTH_SHORT).show()
-            }
-        }
-        dialog.show()
-    }
-
     private fun registerAccount(openSettings: Boolean) {
         try {
             val account = PhoneAccount.builder(accountHandle, "Call Reminder - Reminder Alerts")
@@ -901,39 +830,10 @@ class MainActivity : Activity() {
                 telecom.callCapablePhoneAccounts.contains(accountHandle)
             } catch (_: SecurityException) {
                 // Some Android builds restrict this Telecom status query.
-                // Do not let it prevent the React Settings screen from rendering.
+                // Treat unavailable Telecom status as not enabled.
                 false
             } catch (_: Exception) {
                 false
-            }
-        }
-
-        @JavascriptInterface
-        fun openVoicePicker(): Boolean {
-            runOnUiThread { showVoicePicker() }
-            return true
-        }
-
-        @JavascriptInterface
-        fun getVoiceSettings(): String {
-            val prefs = getSharedPreferences("call_reminder_settings", MODE_PRIVATE)
-            val voiceName = prefs.getString("english_voice_name", null)
-            return JSONObject().put("voiceName", JSONObject.NULL)
-                .put("voiceLabel", "Automatic male English voice")
-                .toString()
-        }
-
-        @JavascriptInterface
-        fun saveVoiceSettings(raw: String): String {
-            return try {
-                val o = JSONObject(raw)
-                getSharedPreferences("call_reminder_settings", MODE_PRIVATE).edit()
-                    .putString("english_voice_name", if (o.isNull("voiceName")) null else o.optString("voiceName"))
-                    .putString("english_voice_label", o.optString("voiceLabel", "Automatic device voice"))
-                    .apply()
-                getVoiceSettings()
-            } catch (error: Exception) {
-                JSONObject().put("error", error.message ?: "Unable to save voice settings").toString()
             }
         }
 
@@ -973,41 +873,6 @@ class MainActivity : Activity() {
             if (trimmed.isBlank()) return false
             WeatherAlarmReceiver.fetchAndCall(this@MainActivity, trimmed, "en")
             return true
-        }
-
-        @JavascriptInterface
-        fun openCallingAccounts(): Boolean {
-            runOnUiThread { openCallingAccountsSettings() }
-            return true
-        }
-
-        @JavascriptInterface
-        fun registerCallingAccount(): Boolean {
-            runOnUiThread { registerAccount(openSettings = true) }
-            return true
-        }
-
-        @JavascriptInterface
-        fun getProfileImage(): String {
-            return try {
-                DurableJsonStore.read(this@MainActivity, "profile-image", "")
-            } catch (_: Exception) {
-                ""
-            }
-        }
-
-        @JavascriptInterface
-        fun saveProfileImage(dataUrl: String): String {
-            return try {
-                require(dataUrl.startsWith("data:image/jpeg;base64,") && dataUrl.length <= 1_000_000) {
-                    "Invalid or oversized profile photo"
-                }
-                DurableJsonStore.write(this@MainActivity, "profile-image", dataUrl)
-                "saved"
-            } catch (error: Exception) {
-                android.util.Log.e("RemindoProfile", "Could not save profile photo", error)
-                ""
-            }
         }
 
         @JavascriptInterface
