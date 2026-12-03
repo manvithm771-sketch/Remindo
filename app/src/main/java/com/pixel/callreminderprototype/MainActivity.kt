@@ -344,17 +344,24 @@ class MainActivity : Activity() {
     }
 
 
-    private fun hasMaleVoiceHint(name: String): Boolean {
-        val normalized = name.lowercase(Locale.ROOT)
-        return listOf("male", "masculine", "david", "mark", "james", "daniel", "guy", "alex", "tom", "matthew")
-            .any { token -> normalized.contains(token) }
+    private fun isMaleEnglishVoice(voice: android.speech.tts.Voice): Boolean {
+        val name = voice.name.lowercase(Locale.ROOT)
+        val features = voice.features.orEmpty().joinToString(" ").lowercase(Locale.ROOT)
+        val explicitMaleName = Regex("(^|[^a-z])(male|masculine|man|david|mark|james|daniel|guy|alex|tom|matthew)([^a-z]|$)")
+            .containsMatchIn(name)
+        val explicitMaleFeature = Regex("(^|[^a-z])(male|masculine)([^a-z]|$)")
+            .containsMatchIn(features)
+        val explicitlyFemale = Regex("(^|[^a-z])(female|feminine|woman)([^a-z]|$)")
+            .containsMatchIn(name) || Regex("(^|[^a-z])(female|feminine)([^a-z]|$)")
+            .containsMatchIn(features)
+        return !explicitlyFemale && (explicitMaleName || explicitMaleFeature)
     }
 
     private fun orderedOfflineEnglishVoices(engine: TextToSpeech): List<android.speech.tts.Voice> {
         return engine.voices
             ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
             ?.sortedWith(
-                compareByDescending<android.speech.tts.Voice> { hasMaleVoiceHint(it.name) }
+                compareByDescending<android.speech.tts.Voice> { isMaleEnglishVoice(it) }
                     .thenByDescending { it.quality }
                     .thenByDescending { it.locale.country == "IN" }
                     .thenBy { it.name }
@@ -365,21 +372,24 @@ class MainActivity : Activity() {
     private fun configureWebSpeechEngine() {
         val engine = webSpeechTts ?: return
         val voices = orderedOfflineEnglishVoices(engine)
-        // Automatically choose an installed offline English male voice.
-        // No in-app voice selection or saved user override is used.
-        val selected = voices.firstOrNull { hasMaleVoiceHint(it.name) }
+        val selected = voices.firstOrNull { isMaleEnglishVoice(it) }
+        val requestedLocale = selected?.locale ?: Locale("en", "IN")
+        var languageResult = engine.setLanguage(requestedLocale)
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+        ) {
+            languageResult = engine.setLanguage(Locale.ENGLISH)
+        }
+        // setLanguage can reset voice selection on some engines; set voice last.
         if (selected != null) {
-            engine.setLanguage(selected.locale)
             engine.voice = selected
+            engine.setPitch(1.0f)
+            Log.i("RemindoTTS", "Selected actual male web-speech voice: ${selected.name} (${selected.locale})")
         } else {
-            // No identifiable male English voice is installed. Keep Android's
-            // English default as a fallback, with a lower pitch.
-            engine.setLanguage(Locale("en", "IN"))
             engine.setPitch(0.88f)
-            Log.w("RemindoTTS", "No installed offline English male voice was identified; using lowered-pitch system fallback")
+            Log.e("RemindoTTS", "NO MALE OFFLINE ENGLISH VOICE FOUND. Available voices: ${voices.joinToString { "${it.name} [${it.locale}, features=${it.features}]" }}")
         }
         engine.setSpeechRate(0.96f)
-        if (selected != null) engine.setPitch(1.0f)
         engine.setAudioAttributes(
             android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
