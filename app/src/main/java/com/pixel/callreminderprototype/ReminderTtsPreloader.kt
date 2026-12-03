@@ -3,6 +3,8 @@ package com.pixel.callreminderprototype
 import android.content.Context
 import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import java.util.Locale
 
@@ -48,7 +50,7 @@ object ReminderTtsPreloader {
                     return@TextToSpeech
                 }
                 try {
-                    createdEngineSetup()
+                    Handler(Looper.getMainLooper()).post { createdEngineSetup() }
                 } catch (error: Exception) {
                     Log.e(TAG, "Android TTS warm-up configuration failed", error)
                     synchronized(this) {
