@@ -40,6 +40,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 reminderText,
                 "reminder:$id"
             )
+            // Warm Android TTS before Telecom presents the incoming reminder call.
+            // The connection service reuses this same engine after the user answers.
+            ReminderTtsPreloader.prepare(context)
             context.getSystemService(TelecomManager::class.java)
                 .addNewIncomingCall(handle, extras)
 
