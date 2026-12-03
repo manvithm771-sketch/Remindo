@@ -172,7 +172,7 @@ export function RemindersCalendarView({ reminders, automations, onBack }: Remind
                   <BrushStrokeRow
                     index={index}
                     title={entry.title}
-                    subtitle={`${entry.kind}${entry.enabled ? "" : " · Paused"}\n${entry.time}`}
+                    subtitle={`${entry.kind === "Normal reminder" ? "" : entry.kind}${entry.enabled ? "" : " · Paused"}\n${entry.time}`}
                     topRightLabel={entry.topRightLabel}
                     showSerialNumber={false}
                   />
