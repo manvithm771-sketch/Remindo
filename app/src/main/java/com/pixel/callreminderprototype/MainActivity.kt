@@ -67,6 +67,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep the shared reminder voice engine warm well before scheduled calls.
+        ReminderTtsPreloader.prepare(this)
         // Create/read the per-install identity before any local data store is accessed.
         InstallIdentity.initialize(this)
         telecom = getSystemService(TelecomManager::class.java)
